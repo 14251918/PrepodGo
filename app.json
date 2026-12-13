@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "ПреподGo",
+    "slug": "prepodgo",
+    "version": "0.2.3",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#7C5CFA"
+      },
+      "package": "com.prepodgo.app",
+      "versionCode": 5,
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.VIBRATE"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "ПреподGo использует камеру для распознавания преподавателей.",
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#7C5CFA",
+          "image": "./assets/adaptive-icon.png",
+          "imageWidth": 220
+        }
+      ],
+      "./plugins/withTfliteModel",
+      "expo-sharing"
+    ]
+  }
+}

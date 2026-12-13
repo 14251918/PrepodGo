@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+*.tsbuildinfo
+/ios
+/android
+.env*.local
+.venv/
+venv/
+__pycache__/
+*.pyc
+.idea/
+.vscode/
+*.apk
+*.aab

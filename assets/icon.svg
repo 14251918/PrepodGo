@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#A18CFF"/>
+      <stop offset="1" stop-color="#6A4BF0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <!-- рамка сканера -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M190 330 V246 Q190 190 246 190 H330"/>
+    <path d="M694 190 H778 Q834 190 834 246 V330"/>
+    <path d="M190 694 V778 Q190 834 246 834 H330"/>
+    <path d="M694 834 H778 Q834 834 834 778 V694"/>
+  </g>
+  <!-- человек -->
+  <circle cx="512" cy="560" r="100" fill="#FFFFFF"/>
+  <path d="M322 800 C322 712 410 676 512 676 C614 676 702 712 702 800 Z" fill="#FFFFFF"/>
+  <!-- академическая шапочка -->
+  <path d="M416 420 V506 Q512 550 608 506 V420 Z" fill="#2B2640"/>
+  <path d="M512 330 L716 410 L512 490 L308 410 Z" fill="#2B2640"/>
+  <path d="M716 410 V500" fill="none" stroke="#FFD166" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="716" cy="514" r="18" fill="#FFD166"/>
+</svg>

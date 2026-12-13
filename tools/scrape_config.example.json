@@ -1,0 +1,25 @@
+{
+  "start_urls": ["https://example.edu/staff/"],
+
+  "pagination": { "next_selector": "a.pagination-next", "max_pages": 30 },
+
+  "item_selector": ".staff-card",
+  "fields": {
+    "name": ".staff-card__name",
+    "department": ".staff-card__department",
+    "description": ".staff-card__bio",
+    "photo": "img",
+    "detail_link": "a"
+  },
+
+  "detail": {
+    "description": ".staff-page__bio",
+    "photo": ".staff-page__photo img"
+  },
+
+  "default_department": "",
+  "photo_attr": ["src", "data-src"],
+  "delay_seconds": 1.0,
+  "respect_robots": true,
+  "user_agent": "PrepodGoStudentProject/0.1 (ваша_почта@example.com)"
+}
