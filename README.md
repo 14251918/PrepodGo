@@ -9,11 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/screen-scanner.png" alt="Экран сканера в ПреподGo" width="260" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/screen-teachers.png" alt="Список преподавателей в ПреподGo" width="260" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/screen-settings.png" alt="Настройки порогов и приватности" width="260" />
+  <img src="docs/screenshots/screen-scanner.png" alt="Экран сканера в ПреподGo" width="250" /> <img src="docs/screenshots/screen-teachers.png" alt="Список преподавателей в ПреподGo" width="250" /> <img src="docs/screenshots/screen-settings.png" alt="Настройки порогов и приватности" width="250" />
 </p>
 
 ## Что есть в приложении
