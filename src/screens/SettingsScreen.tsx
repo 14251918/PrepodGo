@@ -172,22 +172,6 @@ export default function SettingsScreen() {
         </Card>
 
         <Card style={{ gap: 14 }}>
-          <View>
-            <AppText variant="h3">Порог добавления фото из сканера</AppText>
-            <AppText variant="caption">Кнопка над рамкой появляется при уверенном совпадении. По умолчанию 60%. Фактический порог не ниже обычного порога распознавания.</AppText>
-          </View>
-          <View style={styles.stepper}>
-            <IconButton icon="remove" style={styles.stepBtn} color={colors.primary}
-              onPress={() => void updateSettings({ enrollmentThreshold: Math.round(Math.max(MIN, settings.enrollmentThreshold - STEP) * 100) / 100 })} />
-            <AppText variant="display" color={colors.primary}>{Math.round(settings.enrollmentThreshold * 100)}%</AppText>
-            <IconButton icon="add" style={styles.stepBtn} color={colors.primary}
-              onPress={() => void updateSettings({ enrollmentThreshold: Math.round(Math.min(MAX, settings.enrollmentThreshold + STEP) * 100) / 100 })} />
-          </View>
-          <View style={styles.scale}><View style={[styles.scaleFill, { width: `${((settings.enrollmentThreshold - MIN) / (MAX - MIN)) * 100}%` }]} /></View>
-          <AppText variant="caption">Текущий порог сохранения: {Math.round(Math.max(settings.threshold, settings.enrollmentThreshold) * 100)}%. Сходство не является вероятностью.</AppText>
-        </Card>
-
-        <Card style={{ gap: 14 }}>
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
               <AppText variant="h3">Показывать сходство</AppText>
@@ -216,6 +200,22 @@ export default function SettingsScreen() {
             icon="time-outline"
             onPress={() => setJournalOpen(true)}
           />
+        </Card>
+
+        <Card style={{ gap: 14 }}>
+          <View>
+            <AppText variant="h3">Порог добавления фото из сканера</AppText>
+            <AppText variant="caption">Кнопка над рамкой появляется при уверенном совпадении. По умолчанию 60%. Фактический порог не ниже обычного порога распознавания.</AppText>
+          </View>
+          <View style={styles.stepper}>
+            <IconButton icon="remove" style={styles.stepBtn} color={colors.primary}
+              onPress={() => void updateSettings({ enrollmentThreshold: Math.round(Math.max(MIN, settings.enrollmentThreshold - STEP) * 100) / 100 })} />
+            <AppText variant="display" color={colors.primary}>{Math.round(settings.enrollmentThreshold * 100)}%</AppText>
+            <IconButton icon="add" style={styles.stepBtn} color={colors.primary}
+              onPress={() => void updateSettings({ enrollmentThreshold: Math.round(Math.min(MAX, settings.enrollmentThreshold + STEP) * 100) / 100 })} />
+          </View>
+          <View style={styles.scale}><View style={[styles.scaleFill, { width: `${((settings.enrollmentThreshold - MIN) / (MAX - MIN)) * 100}%` }]} /></View>
+          <AppText variant="caption">Текущий порог сохранения: {Math.round(Math.max(settings.threshold, settings.enrollmentThreshold) * 100)}%. Сходство не является вероятностью.</AppText>
         </Card>
 
         <Card style={{ gap: 12 }}>

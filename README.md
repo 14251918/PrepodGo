@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/teachers.png" alt="Список преподавателей в ПреподGo" width="260" />
+  <img src="docs/screenshots/scanner.png" alt="Экран сканера в ПреподGo" width="260" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/enrollment.png" alt="Добавление фото и пошаговое сканирование лица" width="260" />
+  <img src="docs/screenshots/teachers.png" alt="Список преподавателей в ПреподGo" width="260" />
   &nbsp;&nbsp;
   <img src="docs/screenshots/settings.png" alt="Настройки порогов и приватности" width="260" />
 </p>
