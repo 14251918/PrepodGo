@@ -3,7 +3,7 @@ import type { DetectedFaceInfo, FaceDetector } from './FaceDetector';
 
 // Детектор лиц на фото: ML Kit через vision-camera-face-detection (модель встроена в приложение).
 // ВНИМАНИЕ: вызов detectFromBase64 синхронный и на время работы занимает JS-поток,
-// поэтому на вход подаём уменьшенные копии (см. TeacherFormScreen).
+// поэтому на вход подаем уменьшенные копии (см. TeacherFormScreen).
 export class MlKitFaceDetector implements FaceDetector {
   readonly isReal = true;
 
@@ -18,7 +18,7 @@ export class MlKitFaceDetector implements FaceDetector {
     });
     if (!f) return null;
 
-    // Нативный объект: читаем всё сразу и дальше работаем с обычными данными.
+    // Нативный объект: читаем все сразу и дальше работаем с обычными данными.
     const b = f.bounds;
     const info: DetectedFaceInfo = {
       x: b.x,
@@ -30,7 +30,7 @@ export class MlKitFaceDetector implements FaceDetector {
       roll: f.rollAngle,
     };
 
-    // Защита: что именно пакет отдаёт, когда лица нет, мы на фото не проверяли.
+    // Защита: что именно пакет отдает, когда лица нет, мы на фото не проверяли.
     // Рамку нулевого размера или с нечисловыми значениями считаем «лица нет».
     const numbers = [info.x, info.y, info.w, info.h];
     if (!numbers.every((n) => Number.isFinite(n)) || info.w <= 0 || info.h <= 0) return null;

@@ -29,7 +29,7 @@ export function ResultCard({
 }: Props) {
   const mode = result ? result.status : 'hint';
 
-  // Лёгкий «выплыв» при каждой смене режима: поиск -> найден / неизвестен.
+  // Легкий «выплыв» при каждой смене режима: поиск -> найден / неизвестен.
   const lift = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     lift.setValue(14);
@@ -110,7 +110,7 @@ export function ResultCard({
   );
 }
 
-// Полоска сходства с отметкой порога — наглядно видно, почему «найден» или «нет».
+// Полоска сходства с отметкой порога - наглядно видно, почему «найден» или «нет».
 function SimilarityBar({ value, threshold, color }: { value: number; threshold: number; color: string }) {
   return (
     <View>

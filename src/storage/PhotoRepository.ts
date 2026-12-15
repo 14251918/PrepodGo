@@ -13,9 +13,9 @@ export type StoredEmbedding = {
 };
 
 // Приводит фото преподавателя к списку drafts. ВЫЗЫВАТЬ ТОЛЬКО ВНУТРИ ТРАНЗАКЦИИ.
-// drafts — полный итоговый набор: записи, которых в нём нет, удаляются; записи с id и
+// drafts - полный итоговый набор: записи, которых в нем нет, удаляются; записи с id и
 // changed=false не трогаются; записи без id добавляются; с id и changed=true обновляются
-// (тот же id и та же ячейка — дубликатов не возникает).
+// (тот же id и та же ячейка - дубликатов не возникает).
 // В конце teachers.avatar синхронизируется с фото из наименьшей ячейки.
 export async function writePhotos(
   db: SQLiteDatabase,
@@ -135,7 +135,7 @@ export const photoRepository = {
           vector: JSON.parse(r.vector) as number[],
         });
       } catch {
-        console.warn('Повреждённый вектор у фото', r.id);
+        console.warn('Поврежденный вектор у фото', r.id);
       }
     }
     return out;

@@ -243,7 +243,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
   dirtyRef.current = dirty;
 
   const confirmExit = useCallback(() => {
-    Alert.alert('Выйти без сохранения?', 'Несохранённые изменения будут потеряны. Уже сохранённые кадры сканирования останутся в базе.', [
+    Alert.alert('Выйти без сохранения?', 'Несохраненные изменения будут потеряны. Уже сохраненные кадры сканирования останутся в базе.', [
       { text: 'Остаться', style: 'cancel' },
       { text: 'Выйти', style: 'destructive', onPress: pop },
     ]);
@@ -340,7 +340,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     const refs = await photoRepository.listReferences(capture.embedding.modelVersion);
     const id = savedTeacherIdRef.current;
     const draftId = id ?? '__new_teacher_draft__';
-    // Учитываем уже выбранные фото текущей формы, ещё не записанные в SQLite.
+    // Учитываем уже выбранные фото текущей формы, еще не записанные в SQLite.
     const drafts = slotsRef.current.flatMap((s) => s?.embedding && s.embedding.modelVersion === capture.embedding.modelVersion
       ? [{ teacherId: draftId, vector: s.embedding.vector }] : []);
     const warning = galleryWarning(capture.embedding.vector, [...refs, ...drafts], draftId, settings.threshold);
@@ -361,7 +361,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     return new Promise<boolean>((resolve) => Alert.alert('Проверьте личность на фото',
       `${message}\n\nДобавить в карточку «${fullName.trim() || 'новый преподаватель'}» только если вы уверены, что это тот человек и он согласен?`, [
         { text: 'Пропустить', style: 'cancel', onPress: () => resolve(false) },
-        { text: 'Всё равно добавить', style: 'destructive', onPress: () => resolve(true) },
+        { text: 'Все равно добавить', style: 'destructive', onPress: () => resolve(true) },
       ], { cancelable: false }));
   };
 
@@ -430,7 +430,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     } catch (error) {
       Alert.alert(
         'Фото не подошло',
-        error instanceof Error ? error.message : 'Попробуйте ещё раз.'
+        error instanceof Error ? error.message : 'Попробуйте еще раз.'
       );
     } finally {
       setApplying(false);
@@ -447,7 +447,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
       startQueue([{ photo: prepared.photo, guess: prepared.guess, slot }]);
     } catch (error) {
       console.warn('TeacherFormScreen.editFrame failed', error);
-      Alert.alert('Не удалось открыть фото', 'Попробуйте ещё раз.');
+      Alert.alert('Не удалось открыть фото', 'Попробуйте еще раз.');
     }
   };
 
@@ -511,7 +511,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     } catch (error) {
       console.warn('TeacherFormScreen.save failed', error);
       setSaving(false);
-      Alert.alert('Не удалось сохранить', 'Ничего не изменено. Попробуйте ещё раз.');
+      Alert.alert('Не удалось сохранить', 'Ничего не изменено. Попробуйте еще раз.');
     }
   };
 
@@ -580,7 +580,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
             Фото лица ({filled} из {MAX_PHOTOS})
           </AppText>
           <AppText variant="caption">
-            Нажмите на пустую ячейку, чтобы добавить фото именно в неё. Нажмите на фото, чтобы
+            Нажмите на пустую ячейку, чтобы добавить фото именно в нее. Нажмите на фото, чтобы
             посмотреть, подправить рамку, заменить или удалить его. Изменения применяются кнопкой
             «Сохранить». При сканировании с подсказками форма сохраняется автоматически после каждого принятого кадра.
           </AppText>
@@ -588,7 +588,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
 
         <Card style={{ gap: 10 }}>
           <AppText variant="h3">Автозагрузка фото</AppText>
-          <AppText variant="caption">Выберите одно или несколько фото одного человека. Лицо вырезается по bbox, эмбеддинг и фото сразу сохраняются. При низком сходстве или совпадении с другой карточкой потребуется подтверждение.</AppText>
+          <AppText variant="caption">Выберите одно или несколько фото одного человека. Приложение само найдет и вырежет лицо, посчитает эталон и сразу сохранит фото. При низком сходстве или совпадении с другой карточкой потребуется подтверждение.</AppText>
           <Button title="Загрузить фото" icon="images-outline" loading={autoProgress !== null}
             disabled={!fullName.trim() || loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
             onPress={() => void importAutoPhotos()} />
@@ -597,13 +597,13 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
 
         <Card style={{ gap: 10 }}>
           <AppText variant="h3">Добавление лица с подсказками</AppText>
-          <AppText variant="caption">Основная (задняя) камера. До 5 ракурсов: перемещайте телефон вокруг неподвижного человека. Каждый зелёный шаг сразу сохраняет фото и текущую форму в базу.</AppText>
+          <AppText variant="caption">Основная (задняя) камера. До 5 ракурсов: перемещайте телефон вокруг неподвижного человека. Каждый зеленый шаг сразу сохраняет фото и текущую форму в базу.</AppText>
           <Button title="Начать сканирование лица" icon="scan-outline"
             disabled={!fullName.trim() || loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
             onPress={() => setGuidedCount(Math.min(GUIDED_COUNT, MAX_PHOTOS - countFilled(slotsRef.current)))} />
           {!fullName.trim() && <AppText variant="caption">Сначала укажите ФИО.</AppText>}
           {filled >= MAX_PHOTOS && <AppText variant="caption">Нет свободных ячеек.</AppText>}
-          {filled < MAX_PHOTOS && MAX_PHOTOS - filled < GUIDED_COUNT && <AppText variant="caption">Доступна сокращённая серия: {MAX_PHOTOS - filled} фото.</AppText>}
+          {filled < MAX_PHOTOS && MAX_PHOTOS - filled < GUIDED_COUNT && <AppText variant="caption">Доступна сокращенная серия: {MAX_PHOTOS - filled} фото.</AppText>}
         </Card>
 
         {loadingPhotos ? (

@@ -1,6 +1,6 @@
 // Решение «кто это» по потоку кадров. Вектор лица на каждом кадре сравнивается с эталонами,
 // а итог по человеку складывается из нескольких последних кадров одного и того же лица
-// (лицо узнаётся по trackingId детектора). Дополнительно усредняется L2-вектор по окну трека,
+// (лицо узнается по trackingId детектора). Дополнительно усредняется L2-вектор по окну трека,
 // чтобы подавлять шум и смаз отдельных кадров камеры. Чистая логика: проверяется тестами.
 
 export type Reference = { teacherId: string; vector: number[] };
@@ -12,7 +12,7 @@ export type MatcherConfig = {
   minFrames: number; // пока кадров меньше, ответ «определяю»
   minShare: number; // доля кадров окна, которые должны назвать одного и того же человека
   trackTtlMs: number; // через сколько лицо без новых кадров забывается
-  fastTrackBonus?: number; // запас сверх порога для уверенного решения по усреднённому вектору
+  fastTrackBonus?: number; // запас сверх порога для уверенного решения по усредненному вектору
 };
 
 // Параметры под ArcFace w600k_mbf (512d): у чужих сходство обычно <0.25, поэтому отрыва 0.06
@@ -35,8 +35,8 @@ export type TrackDecision =
   | { status: 'match'; teacherId: string; similarity: number; frames: number }
   | { status: 'unknown'; similarity: number; frames: number };
 
-// sims — сходство кадра с каждым человеком (порядок как в teacherIds), нужно для списка кандидатов.
-// vec — нормализованный вектор кадра для вычисления усреднённого прототипа трека.
+// sims - сходство кадра с каждым человеком (порядок как в teacherIds), нужно для списка кандидатов.
+// vec - нормализованный вектор кадра для вычисления усредненного прототипа трека.
 type FrameVote = {
   teacherId: string | null;
   topId: string | null;
@@ -48,7 +48,7 @@ type StoredRef = { ti: number; vector: number[] };
 export type Candidate = { teacherId: string; similarity: number };
 type Track = { votes: FrameVote[]; lastSeen: number };
 
-// Приводит вектор к единичной длине. Пустой или нулевой вектор даёт пустой массив.
+// Приводит вектор к единичной длине. Пустой или нулевой вектор дает пустой массив.
 export function normalize(v: number[]): number[] {
   let s = 0;
   for (let i = 0; i < v.length; i += 1) s += v[i] * v[i];
@@ -131,7 +131,7 @@ export class StreamMatcher {
     return { sims, bestId, best, second: secondSim };
   }
 
-  // Добавляет кадр: key — идентификатор лица (trackingId), vector — вектор с этого кадра.
+  // Добавляет кадр: key - идентификатор лица (trackingId), vector - вектор с этого кадра.
   observe(key: string, vector: number[], now: number): void {
     const cfg = this.getConfig();
     const q = normalize(vector);
@@ -238,7 +238,7 @@ export class StreamMatcher {
   }
 
   // Лицо в кадре, но вектор для него использовать нельзя: накопленные кадры не стираем
-  // и не даём ему «устареть».
+  // и не даем ему «устареть».
   touch(key: string, now: number): void {
     const track = this.tracks.get(key);
     if (track) track.lastSeen = now;

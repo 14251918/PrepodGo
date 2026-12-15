@@ -10,7 +10,7 @@ export type AutoFacePhoto = { thumb: string; embedding: FaceEmbedding };
 export const photoDataUri = (base64: string) => `data:image/jpeg;base64,${base64.replace(/^data:image\/[^;]+;base64,/, '')}`;
 
 // Не переносим пороги yaw/pitch пошагового режима: для нового кадра нужен
-// найденный bbox и рабочий эмбеддинг, а для сканера — отдельная проверка сходства.
+// найденный bbox и рабочий эмбеддинг, а для сканера - отдельная проверка сходства.
 export async function autoFacePhoto(uri: string): Promise<AutoFacePhoto> {
   if (!faceDetector.isReal) throw new Error('Детектор лиц недоступен.');
   const temp = new Set<string>();
@@ -49,7 +49,7 @@ export async function autoFacePhoto(uri: string): Promise<AutoFacePhoto> {
   }
 }
 
-// Нативный поток уже отдаёт вырезку конкретного лица. Не вырезаем её повторно
+// Нативный поток уже отдает вырезку конкретного лица. Не вырезаем ее повторно
 // по слишком строгим границам: проверяем эмбеддинг именно сохраняемого JPEG.
 export async function prepareNativeFaceCrop(base64: string): Promise<AutoFacePhoto> {
   const cache = FileSystem.cacheDirectory;
@@ -59,7 +59,7 @@ export async function prepareNativeFaceCrop(base64: string): Promise<AutoFacePho
   try {
     await FileSystem.writeAsStringAsync(path, base64.replace(/^data:image\/[^;]+;base64,/, '').replace(/\s/g, ''), { encoding: FileSystem.EncodingType.Base64 });
     // Сначала пытаемся вырезать bbox; если вырезка уже выровнена нативным модулем,
-    // сохраняем её без повторной обрезки (эмбеддер всё равно проверяет наличие лица).
+    // сохраняем ее без повторной обрезки (эмбеддер все равно проверяет наличие лица).
     try { return await autoFacePhoto(path); } catch { /* aligned native face may fill the image */ }
     const normalized = await ImageManipulator.manipulateAsync(path, [], {
       format: ImageManipulator.SaveFormat.JPEG, compress: 0.93, base64: true,

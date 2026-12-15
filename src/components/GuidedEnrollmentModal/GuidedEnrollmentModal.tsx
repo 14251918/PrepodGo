@@ -17,7 +17,7 @@ export type GuidedCapture = { thumb: string; embedding: FaceEmbedding };
 type Props = { onClose: () => void; targetCount: number; onPersist: (capture: GuidedCapture) => Promise<void> };
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// Каждый зелёный шаг подтверждает запись в SQLite, не только получение снимка.
+// Каждый зеленый шаг подтверждает запись в SQLite, не только получение снимка.
 export function GuidedEnrollmentModal({ onClose, onPersist, targetCount }: Props) {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
@@ -116,11 +116,11 @@ export function GuidedEnrollmentModal({ onClose, onPersist, targetCount }: Props
           setMessage('Записываю фото в базу…');
           try {
             await onPersist(capture);
-            // Даже если приложение ушло в фон во время транзакции, кадр уже сохранён.
+            // Даже если приложение ушло в фон во время транзакции, кадр уже сохранен.
             captured.current = [...captured.current, capture];
             poses.current = [...poses.current, pose];
             setCaptures(captured.current);
-            setMessage('Кадр сохранён в базе. Переместите телефон к следующему ракурсу.');
+            setMessage('Кадр сохранен в базе. Переместите телефон к следующему ракурсу.');
           } catch (e) {
             console.warn('guided enrollment save', e);
             setError('Не удалось записать кадр. Предыдущие фото сохранены. Повторите попытку.');
@@ -189,7 +189,7 @@ export function GuidedEnrollmentModal({ onClose, onPersist, targetCount }: Props
             {!started ? <>
               <AppText variant="caption" center>Начинайте только с согласия человека. Пусть он стоит неподвижно и смотрит прямо. Перемещайте телефон сами. При каждом принятом кадре фото и текущая форма сохраняются в базу.</AppText>
               <Button title="Начать с согласия" disabled={!ready || !!error} onPress={() => setStarted(true)} />
-            </> : <AppText variant="caption" center>Не просите человека поворачивать голову. Двигайте телефон вокруг него; зелёные шаги уже сохранены.</AppText>}
+            </> : <AppText variant="caption" center>Не просите человека поворачивать голову. Двигайте телефон вокруг него; зеленые шаги уже сохранены.</AppText>}
             {started && <Button title="Закончить сканирование" variant="soft" disabled={persisting} onPress={close} />}
             {error && <Button title="Повторить" variant="soft" onPress={() => { setReady(false); setError(null); setAttempt((n) => n + 1); }} />}
           </>

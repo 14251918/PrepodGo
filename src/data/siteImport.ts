@@ -2,7 +2,7 @@ import * as ImageManipulator from 'expo-image-manipulator';
 
 // Загрузка списка преподавателей прямо со страниц сайта (без сервера).
 // Разбор HTML повторяет tools/scrape_teachers.py: карточки <article class="node-worker">
-// внутри блока field-name-field-employees, кафедра берётся из h1.page-title,
+// внутри блока field-name-field-employees, кафедра берется из h1.page-title,
 // список кафедр (режим «все») из меню div.view-list-depart.
 
 export type SiteTeacher = {
@@ -27,7 +27,7 @@ const HEADERS = {
 };
 
 // В поле source может лежать не чистая ссылка, а подпись вроде
-// "https://phystech.cfuv.ru/ (Все кафедры ФТИ)" — вынимаем из неё адрес.
+// "https://phystech.cfuv.ru/ (Все кафедры ФТИ)" - вынимаем из нее адрес.
 export function parseSource(raw: string, allFlag?: boolean): SiteSource | null {
   const m = raw.match(/https?:\/\/[^\s)]+/i);
   if (!m) return null;
@@ -71,8 +71,8 @@ const NAMED: Record<string, string> = {
   apos: "'",
   laquo: '«',
   raquo: '»',
-  ndash: '–',
-  mdash: '—',
+  ndash: '-',
+  mdash: '-',
 };
 
 function decodeEntities(s: string): string {
@@ -113,7 +113,7 @@ function resolveUrl(base: string, ref: string): string {
       }
     }
   }
-  // Пробелы и кириллица в адресе: кодируем, только если ещё не закодировано.
+  // Пробелы и кириллица в адресе: кодируем, только если еще не закодировано.
   if (!url.includes('%') && /[^\x21-\x7E]/.test(url)) url = encodeURI(url);
   return url;
 }
@@ -149,7 +149,7 @@ function fieldText(card: string, fieldClass: string): string {
 function photoCandidates(src: string, pageUrl: string): string[] {
   if (!src || src.startsWith('data:') || src.includes('default_worker')) return [];
   const thumb = resolveUrl(pageUrl, src);
-  // В Drupal миниатюры лежат в /styles/<стиль>/public/..., оригинал — без этой части.
+  // В Drupal миниатюры лежат в /styles/<стиль>/public/..., оригинал - без этой части.
   const orig = thumb.split('?')[0].replace(/\/styles\/[^/]+\/public\//, '/');
   return orig !== thumb ? [orig, thumb] : [thumb];
 }
@@ -224,14 +224,14 @@ export async function fetchTeacherList(
   onPage?: (page: number, pages: number, found: number) => void
 ): Promise<SiteList> {
   const cache = new Map<string, string>();
-  const startHtml = await getHtml(source.url); // ошибка сети здесь — сразу наружу
+  const startHtml = await getHtml(source.url); // ошибка сети здесь - сразу наружу
   cache.set(source.url, startHtml);
 
   let pageUrls: string[] = [source.url];
   if (source.allDepartments) {
     let links = parseDepartmentLinks(startHtml, source.url);
     if (links.length === 0) {
-      // Стартовая страница без меню кафедр (например, главная) — берём страницу кафедры.
+      // Стартовая страница без меню кафедр (например, главная) - берем страницу кафедры.
       const fallback = originOf(source.url) + FALLBACK_DEPARTMENT_PATH;
       if (fallback !== source.url) {
         const html = await getHtml(fallback);
@@ -319,7 +319,7 @@ async function squareBase64(dataUri: string): Promise<string> {
   return out.base64;
 }
 
-// Пробует ссылки по очереди (оригинал, потом миниатюра). Результат — квадрат 256x256
+// Пробует ссылки по очереди (оригинал, потом миниатюра). Результат - квадрат 256x256
 // JPEG в base64 без префикса, как фото в teachers_seed.json.
 // ImageManipulator не принимает http-ссылки, поэтому фото сначала превращается в data-URI.
 export async function downloadPhotoBase64(photoUrls: string[]): Promise<string> {

@@ -4,9 +4,9 @@
 
 Что делает:
   1. Обходит страницы списка преподавателей сайта (с пагинацией) по CSS-селекторам из конфига.
-  2. Для каждого преподавателя достаёт ФИО, кафедру, описание и фото
+  2. Для каждого преподавателя достает ФИО, кафедру, описание и фото
      (при необходимости заходит на страницу преподавателя).
-  3. Приводит фото к квадрату 256x256 (JPEG, base64) и пишет всё в один JSON,
+  3. Приводит фото к квадрату 256x256 (JPEG, base64) и пишет все в один JSON,
      который приложение импортирует кнопкой в Настройках.
 
 Запуск:
@@ -65,7 +65,7 @@ class Fetcher:
                     rp.parse(resp.text.splitlines())
                     self._robots[origin] = rp
                 else:
-                    self._robots[origin] = None  # robots.txt нет — ограничений нет
+                    self._robots[origin] = None  # robots.txt нет - ограничений нет
             except requests.RequestException:
                 self._robots[origin] = None
         rp = self._robots[origin]
@@ -103,21 +103,21 @@ def pick_text(root, selector: str | None) -> str:
 
 
 def pick_attr(root, selector: str | None, attrs: list[str], base_url: str) -> str:
-    """Берёт первый непустой атрибут из attrs у элемента по селектору (или у самого root)."""
+    """Берет первый непустой атрибут из attrs у элемента по селектору (или у самого root)."""
     el = root.select_one(selector) if selector else root
     if el is None:
         return ""
     for attr in attrs:
         value = el.get(attr)
         if value:
-            # srcset: берём первый адрес
+            # srcset: берем первый адрес
             value = value.split(",")[0].strip().split(" ")[0]
             return urljoin(base_url, value)
     return ""
 
 
 def to_square_base64(data: bytes) -> str | None:
-    """Квадрат 256x256: для портретов берём верхнюю часть кадра (там лицо)."""
+    """Квадрат 256x256: для портретов берем верхнюю часть кадра (там лицо)."""
     try:
         img = ImageOps.exif_transpose(Image.open(io.BytesIO(data))).convert("RGB")
     except Exception:
@@ -137,7 +137,7 @@ def to_square_base64(data: bytes) -> str | None:
     return base64.b64encode(out.getvalue()).decode("ascii")
 
 
-# Страницы передаём в BeautifulSoup как bytes: он сам определит кодировку (meta charset / utf-8),
+# Страницы передаем в BeautifulSoup как bytes: он сам определит кодировку (meta charset / utf-8),
 # в отличие от resp.text, который при отсутствии заголовка charset портит кириллицу.
 def parse_list_page(html: bytes | str, page_url: str, cfg: dict) -> list[dict]:
     soup = BeautifulSoup(html, "html.parser")

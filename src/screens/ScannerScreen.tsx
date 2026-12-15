@@ -40,7 +40,7 @@ const STATE_CHIP: Partial<Record<ScannerState, { label: string; tone: Tone }>> =
 };
 
 // Допускаем наклон головы/телефона (roll) до 65 градусов: лицо при наклоне в плоскости экрана
-// остаётся анфас, а вырезка выравнивает его по линии глаз.
+// остается анфас, а вырезка выравнивает его по линии глаз.
 const SCAN_LIMITS = { yaw: 45, pitch: 35, roll: 65 };
 const FRAME_ASPECT = 3 / 4;
 const PROCESS_INTERVAL_MS = 60;
@@ -308,7 +308,7 @@ export default function ScannerScreen() {
           }
         }
 
-        // 2. Если ML Kit моргнул и выдал новый trackingId на том же месте — подхватываем прежний трек,
+        // 2. Если ML Kit моргнул и выдал новый trackingId на том же месте - подхватываем прежний трек,
         // чтобы рамка не исчезала и не сбрасывалась обратно в «Определяю…».
         if (matchIdx === -1) {
           const cx = b.x + b.width * 0.5;
@@ -373,7 +373,7 @@ export default function ScannerScreen() {
         }
       }
 
-      // Удерживаем временно пропавшие на 1–5 кадров лица до FACE_HOLD_MS, чтобы рамки не мигали.
+      // Удерживаем временно пропавшие на 1-5 кадров лица до FACE_HOLD_MS, чтобы рамки не мигали.
       for (let j = 0; j < prevTracks.length; j += 1) {
         if (!usedPrev.has(j) && now - prevTracks[j].seenAt <= FACE_HOLD_MS) {
           nextTracks.push(prevTracks[j]);
@@ -570,7 +570,7 @@ export default function ScannerScreen() {
         catch (e) { console.warn('native face crop not usable', e); }
       }
       // Без индивидуальной вырезки используем снимок превью только для одного лица.
-      // Не берём соседнее лицо по устаревшему bbox в групповом кадре.
+      // Не берем соседнее лицо по устаревшему bbox в групповом кадре.
       if (!capture) {
         if (actualFaces.current !== 1 || snapshotBusyRef.current || sessionRef.current !== token) throw new Error('Не удалось получить отдельное фото. Оставьте в кадре только нужного человека и попробуйте снова.');
         snapshotBusyRef.current = true;
@@ -584,7 +584,7 @@ export default function ScannerScreen() {
       if (!capture || sessionRef.current !== token) throw new Error('Камера переключилась. Повторите попытку.');
       const refs = await photoRepository.listReferences(capture.embedding.modelVersion);
       const match = livePhotoMatch(capture.embedding.vector, refs, teacher.id, saveThreshold);
-      if (!match) throw new Error('Сам сохраняемый кадр не прошёл порог сходства или похож на другую карточку. Наведитесь ещё раз.');
+      if (!match) throw new Error('Сам сохраняемый кадр не прошел порог сходства или похож на другую карточку. Наведитесь еще раз.');
       if (!mountedRef.current || pausedRef.current || sessionRef.current !== token) throw new Error('Камера переключилась.');
       setReview({ capture, teacherId: teacher.id, fullName: teacher.fullName, similarity: match.similarity });
     } catch (error) {
@@ -728,7 +728,7 @@ export default function ScannerScreen() {
             Нужен доступ к камере
           </AppText>
           <AppText variant="body" center style={{ marginTop: 6, marginBottom: 20 }}>
-            Распознавание работает на вашем устройстве. Видеопоток никуда не передаётся.
+            Распознавание работает на вашем устройстве. Видеопоток никуда не передается.
           </AppText>
           {denied ? (
             <Button title="Открыть настройки" variant="soft" onPress={() => Linking.openSettings()} />

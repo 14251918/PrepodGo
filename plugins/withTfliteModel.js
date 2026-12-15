@@ -162,7 +162,7 @@ private val ARCFACE_REF_112 = arrayOf(
   floatArrayOf(70.7299f, 92.2041f)
 )
 
-// Таблицы пересчёта яркости для аугментаций эталонов (тени / тёмный свет / засветка).
+// Таблицы пересчета яркости для аугментаций эталонов (тени / темный свет / засветка).
 private val GAMMA_DARK_LUT = FloatArray(256) { i ->
   ((i / 255.0).pow(1.40) * 255.0).toFloat()
 }
@@ -404,13 +404,13 @@ class FaceHelper {
             bf = (b0 * s).coerceIn(0f, 255f)
           }
           3 -> {
-            // Приглушённое освещение
+            // Приглушенное освещение
             rf = GAMMA_DARK_LUT[r0]
             gf = GAMMA_DARK_LUT[g0]
             bf = GAMMA_DARK_LUT[b0]
           }
           4 -> {
-            // Яркое освещение / лёгкая засветка
+            // Яркое освещение / легкая засветка
             rf = GAMMA_BRIGHT_LUT[r0]
             gf = GAMMA_BRIGHT_LUT[g0]
             bf = GAMMA_BRIGHT_LUT[b0]
@@ -795,7 +795,7 @@ class HybridFaceScannerOutput(
   private var isEmbeddingBusy = AtomicBoolean(false)
   private var imageAnalysis: ImageAnalysis? = null
   // Соотношение сторон 4:3 (как FRAME_ASPECT = 3/4 в портрете): в 2.25x больше пикселей, чем 640x480,
-  // и достаточно быстро для плавных 25–30 FPS трекинга без моргания рамок.
+  // и достаточно быстро для плавных 25-30 FPS трекинга без моргания рамок.
   private val preferredAnalysisResolution = Size(960, 720)
   private val embeddingMinIntervalMs = 160L
   private var lastEmbeddingAtMs = 0L
@@ -909,8 +909,8 @@ class HybridFaceScannerOutput(
           val shouldRefreshEmbedding =
             hasNewFace || (nowMs - lastEmbeddingAtMs >= embeddingMinIntervalMs)
 
-          // Вырезаем маленькие 112x112 кропы здесь и сразу отдаём кадр, а тяжёлый прогон TFLite
-          // делаем асинхронно в embedExecutor — так CameraX и ML Kit работают без задержек и морганий.
+          // Вырезаем маленькие 112x112 кропы здесь и сразу отдаем кадр, а тяжелый прогон TFLite
+          // делаем асинхронно в embedExecutor - так CameraX и ML Kit работают без задержек и морганий.
           if (shouldRefreshEmbedding && isEmbeddingBusy.compareAndSet(false, true)) {
             try {
               val frameBmp = ImageConvertUtils.getInstance().getUpRightBitmap(inputImage)

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Держит последнее непустое значение ещё holdMs после того, как оно пропало.
+// Держит последнее непустое значение еще holdMs после того, как оно пропало.
 // Нужно, чтобы карточка результата не мигала, когда лицо на миг теряется.
 export function useHeld<T>(value: T | null, holdMs: number): T | null {
   const ref = useRef<T | null>(null);

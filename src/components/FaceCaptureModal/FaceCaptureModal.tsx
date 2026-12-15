@@ -13,9 +13,9 @@ import { colors, tones } from '../../theme';
 import { AppText, Button, Chip, IconButton } from '../Common';
 
 // Фронтальная камера: превью зеркальное, а снимок приходит в обычной ориентации.
-// true — отражаем снимок так же, как превью, чтобы «чуть влево» на снимке совпадало с тем,
-// что человек видел на экране. false — сохранять в обычной ориентации.
-// Для текущего движка распознавания разницы нет: он сравнивает и обычное, и отражённое лицо.
+// true - отражаем снимок так же, как превью, чтобы «чуть влево» на снимке совпадало с тем,
+// что человек видел на экране. false - сохранять в обычной ориентации.
+// Для текущего движка распознавания разницы нет: он сравнивает и обычное, и отраженное лицо.
 const MIRROR_FRONT_CAPTURE = true;
 
 type Props = {
@@ -23,7 +23,7 @@ type Props = {
   title: string;
   hint: string;
   onClose: () => void;
-  // thumbBase64 — квадрат STORE_SIZE x STORE_SIZE (JPEG, base64 без префикса).
+  // thumbBase64 - квадрат STORE_SIZE x STORE_SIZE (JPEG, base64 без префикса).
   onCaptured: (thumbBase64: string, embedding: FaceEmbedding) => void;
 };
 
@@ -73,7 +73,7 @@ export function FaceCaptureModal({ visible, title, hint, onClose, onCaptured }: 
         throw new Error('empty-photo');
       }
 
-      // Берём побольше пикселей, чем раньше (720), чтобы итоговое фото было чётким.
+      // Берем побольше пикселей, чем раньше (720), чтобы итоговое фото было четким.
       const step1 = await ImageManipulator.manipulateAsync(
         photo.uri,
         [{ resize: { width: 1280 } }],
@@ -141,7 +141,7 @@ export function FaceCaptureModal({ visible, title, hint, onClose, onCaptured }: 
       onCaptured(finalBase64, result.embedding);
     } catch (error) {
       console.warn('FaceCaptureModal.capture failed', error);
-      setMessage('Не удалось сделать снимок. Попробуйте ещё раз.');
+      setMessage('Не удалось сделать снимок. Попробуйте еще раз.');
     } finally {
       setBusy(false);
     }

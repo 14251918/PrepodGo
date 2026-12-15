@@ -31,7 +31,7 @@ export default function TeachersScreen() {
     );
   }, [teachers, query]);
 
-  // Выбранные, которых больше нет в списке (например, после удаления), в счёт не идут.
+  // Выбранные, которых больше нет в списке (например, после удаления), в счет не идут.
   const selectedIds = useMemo(
     () => teachers.filter((t) => selected.has(t.id)).map((t) => t.id),
     [teachers, selected]
@@ -102,7 +102,7 @@ export default function TeachersScreen() {
               .then(clearSelection)
               .catch((error) => {
                 console.warn('TeachersScreen: не удалось удалить', error);
-                Alert.alert('Не удалось удалить', 'Ничего не изменено. Попробуйте ещё раз.');
+                Alert.alert('Не удалось удалить', 'Ничего не изменено. Попробуйте еще раз.');
               });
           },
         },

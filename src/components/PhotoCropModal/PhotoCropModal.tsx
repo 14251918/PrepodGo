@@ -6,7 +6,7 @@ import type { FaceRect } from '../../vision/FaceDetector';
 import { colors } from '../../theme';
 import { AppText, Button, Chip, IconButton } from '../Common';
 
-// Фото, подготовленное к обрезке: размеры настоящие (после нормализации), rect — стартовая рамка.
+// Фото, подготовленное к обрезке: размеры настоящие (после нормализации), rect - стартовая рамка.
 export type PreparedPhoto = { uri: string; width: number; height: number; rect: FaceRect };
 
 type Props = {
@@ -29,7 +29,7 @@ const MIN_SCREEN = 60; // минимальный размер рамки на э
 const DIM = 'rgba(20, 16, 35, 0.6)';
 
 // Редактор рамки лица: рамка квадратная (в эмбеддинг уходит квадрат),
-// её можно двигать и тянуть за углы.
+// ее можно двигать и тянуть за углы.
 // Уголки вынесены из рамки в отдельные соседние View: раньше они были вложены
 // в рамку, которая сама двигалась и перерисовывалась во время жеста.
 export function PhotoCropModal({
@@ -46,7 +46,7 @@ export function PhotoCropModal({
   const [area, setArea] = useState({ w: 0, h: 0 });
   const [box, setBox] = useState<FaceRect | null>(null);
 
-  // Жесты читают актуальные значения через ref, поэтому PanResponder создаётся один раз.
+  // Жесты читают актуальные значения через ref, поэтому PanResponder создается один раз.
   const boxRef = useRef<FaceRect | null>(null);
   const startRef = useRef<FaceRect | null>(null);
   const scaleRef = useRef(1);
@@ -94,21 +94,21 @@ export function PhotoCropModal({
             return;
           }
 
-          // Тянем за угол: противоположный угол стоит на месте, рамка остаётся квадратом.
-          // sx/sy: в какую сторону от якоря растёт рамка по каждой оси.
+          // Тянем за угол: противоположный угол стоит на месте, рамка остается квадратом.
+          // sx/sy: в какую сторону от якоря растет рамка по каждой оси.
           const sx = kind === 'tr' || kind === 'br' ? 1 : -1;
           const sy = kind === 'bl' || kind === 'br' ? 1 : -1;
 
           const anchorX = sx === 1 ? s0.x : s0.x + s0.size;
           const anchorY = sy === 1 ? s0.y : s0.y + s0.size;
 
-          // Максимум: пока рамка не упрётся в край фото по любой из осей.
+          // Максимум: пока рамка не упрется в край фото по любой из осей.
           const maxX = sx === 1 ? iw - anchorX : anchorX;
           const maxY = sy === 1 ? ih - anchorY : anchorY;
           const maxS = Math.max(1, Math.min(maxX, maxY));
           const minS = Math.min(maxS, Math.max(24, MIN_SCREEN / scale));
 
-          // Новый размер — среднее от смещений по осям (в сторону роста).
+          // Новый размер - среднее от смещений по осям (в сторону роста).
           let s = s0.size + (sx * dx + sy * dy) / 2;
           if (!Number.isFinite(s)) return;
           s = clamp(s, minS, maxS);
@@ -163,13 +163,13 @@ export function PhotoCropModal({
           style={[styles.dim, { left: bx + bs, top: by, width: ox + dw - (bx + bs), height: bs }]}
         />
 
-        {/* Сама рамка — только для перемещения */}
+        {/* Сама рамка - только для перемещения */}
         <View
           {...responders.move.panHandlers}
           style={[styles.box, { left: bx, top: by, width: bs, height: bs }]}
         />
 
-        {/* Уголки — соседи рамки, а не её дети */}
+        {/* Уголки - соседи рамки, а не ее дети */}
         <Handle x={bx} y={by} handlers={responders.tl.panHandlers} />
         <Handle x={bx + bs} y={by} handlers={responders.tr.panHandlers} />
         <Handle x={bx} y={by + bs} handlers={responders.bl.panHandlers} />

@@ -41,7 +41,7 @@ export default function SettingsScreen() {
   const seedCount = seed.teachers?.length ?? 0;
   const source = parseSource(seed.source ?? '', seed.allDepartments);
   const sourceHost = source ? source.url.replace(/^https?:\/\//i, '').split('/')[0] : '';
-  const appVersion = Constants.expoConfig?.version ?? '—';
+  const appVersion = Constants.expoConfig?.version ?? '-';
   const busyAny = importing !== null || fileImporting !== null || siteProgress !== null;
 
   const setThreshold = (value: number) => {
@@ -73,7 +73,7 @@ export default function SettingsScreen() {
         setFileImporting({ done, total })
       );
       Alert.alert(
-        'Импорт завершён',
+        'Импорт завершен',
         `Добавлено: ${result.added}\nУже были в списке: ${result.skipped}\nБез подходящего фото: ${result.withoutPhoto}`
       );
     } catch (error) {
@@ -129,7 +129,7 @@ export default function SettingsScreen() {
             <Ionicons name="lock-closed" size={22} color={tones.mint.fg} />
           </View>
           <View style={{ flex: 1 }}>
-            <AppText variant="h3">Всё остаётся на телефоне</AppText>
+            <AppText variant="h3">Все остается на телефоне</AppText>
             <AppText variant="body" style={{ marginTop: 2 }}>
               Распознавание работает без интернета. Фото и данные лиц никуда не отправляются.
             </AppText>

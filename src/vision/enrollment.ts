@@ -1,7 +1,7 @@
 import { faceDetector } from './index';
 
 // Пороги проверки фото при добавлении преподавателя. Подобраны на глаз, на реальных
-// данных не проверены: правятся здесь, в одном месте. Сканер позже возьмёт углы отсюда же.
+// данных не проверены: правятся здесь, в одном месте. Сканер позже возьмет углы отсюда же.
 export const FACE_LIMITS = {
   yaw: 35, // поворот головы влево/вправо, градусы
   pitch: 25, // наклон вверх/вниз
@@ -12,7 +12,7 @@ export const FACE_LIMITS = {
 
 export type EnrollmentCheck = { ok: true } | { ok: false; message: string };
 
-// Проверяет готовое квадратное фото (side — его сторона в пикселях): есть ли на нём
+// Проверяет готовое квадратное фото (side - его сторона в пикселях): есть ли на нем
 // целое лицо, смотрящее почти в камеру. Если настоящего детектора нет или он упал с ошибкой,
 // фото не блокируется (проверить нечем).
 export async function verifyEnrollmentPhoto(
@@ -21,7 +21,7 @@ export async function verifyEnrollmentPhoto(
 ): Promise<EnrollmentCheck> {
   if (!faceDetector.isReal) return { ok: true };
 
-  // Даём интерфейсу отрисовать индикатор: сам вызов детектора синхронный.
+  // Даем интерфейсу отрисовать индикатор: сам вызов детектора синхронный.
   await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
   let face;
@@ -44,7 +44,7 @@ export async function verifyEnrollmentPhoto(
     Math.abs(face.pitch) > FACE_LIMITS.pitch ||
     Math.abs(face.roll) > FACE_LIMITS.roll
   ) {
-    return { ok: false, message: 'Лицо повёрнуто слишком сильно. Нужен снимок почти анфас.' };
+    return { ok: false, message: 'Лицо повернуто слишком сильно. Нужен снимок почти анфас.' };
   }
 
   const cut = FACE_LIMITS.maxCut;

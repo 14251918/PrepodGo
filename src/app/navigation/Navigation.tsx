@@ -22,7 +22,7 @@ type Nav = {
   setTab(tab: Tab): void;
   push(route: StackRoute): void;
   pop(): void;
-  // Экран может перехватить кнопку «Назад»: guard возвращает true, если сам всё обработал
+  // Экран может перехватить кнопку «Назад»: guard возвращает true, если сам все обработал
   // (например, показал вопрос «Выйти без сохранения?»). null снимает перехват.
   setBackGuard(guard: (() => boolean) | null): void;
 };

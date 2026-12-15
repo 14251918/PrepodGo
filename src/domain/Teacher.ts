@@ -5,7 +5,7 @@ export type Teacher = {
   fullName: string;
   department: string;
   description: string;
-  // Миниатюра первого фото (base64 JPEG без префикса) или null — тогда рисуем инициалы.
+  // Миниатюра первого фото (base64 JPEG без префикса) или null - тогда рисуем инициалы.
   // Хранится как копия фото с наименьшей ячейкой и обновляется вместе с фото.
   avatar: string | null;
   // Сколько фото реально сохранено у преподавателя.
@@ -20,7 +20,7 @@ export type TeacherInput = {
   description: string;
 };
 
-// Сохранённое фото (без вектора — он нужен только распознаванию).
+// Сохраненное фото (без вектора - он нужен только распознаванию).
 export type TeacherPhoto = {
   id: string;
   teacherId: string;
@@ -31,11 +31,11 @@ export type TeacherPhoto = {
 };
 
 // Желаемое состояние одного фото при сохранении преподавателя.
-// Список PhotoDraft — это ПОЛНЫЙ итоговый набор фото: чего в нём нет, будет удалено.
+// Список PhotoDraft - это ПОЛНЫЙ итоговый набор фото: чего в нем нет, будет удалено.
 export type PhotoDraft = {
-  id?: string; // id существующей записи; без id — новое фото
+  id?: string; // id существующей записи; без id - новое фото
   slot: number;
   image: string;
   embedding: FaceEmbedding | null;
-  changed: boolean; // false — запись не трогаем
+  changed: boolean; // false - запись не трогаем
 };

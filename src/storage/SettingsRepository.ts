@@ -6,12 +6,12 @@ export type Settings = {
   threshold: number;
   enrollmentThreshold: number;
   showSimilarity: boolean;
-  // Последняя выбранная камера сканера: при возврате на вкладку и после перезапуска остаётся она.
+  // Последняя выбранная камера сканера: при возврате на вкладку и после перезапуска остается она.
   cameraFacing: 'front' | 'back';
 };
 
 // Для ArcFace w600k_mbf (512d) с 5-точечным выравниванием и flip-TTA:
-// чужие обычно до 0.25 (p95 ~0.16), свои под реальным светом и тенями 0.42–0.85.
+// чужие обычно до 0.25 (p95 ~0.16), свои под реальным светом и тенями 0.42-0.85.
 export const DEFAULT_SETTINGS: Settings = {
   threshold: 0.4,
   enrollmentThreshold: DEFAULT_ENROLLMENT_THRESHOLD,

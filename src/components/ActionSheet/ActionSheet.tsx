@@ -22,7 +22,7 @@ type Props = {
   onClose: () => void;
 };
 
-// Нижнее меню действий. Нужно вместо Alert: Alert на Android показывает не больше трёх кнопок.
+// Нижнее меню действий. Нужно вместо Alert: Alert на Android показывает не больше трех кнопок.
 export function ActionSheet({ visible, title, subtitle, imageUri, actions, onClose }: Props) {
   const insets = useSafeAreaInsets();
 

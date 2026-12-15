@@ -60,7 +60,7 @@ export const ScannerCamera = memo(
     const zoomBusyRef = useRef(false);
     const pendingZoomRef = useRef<number | null>(null);
 
-    // Выключаем сессию камеры, когда приложение свёрнуто, чтобы Android не выбрасывал
+    // Выключаем сессию камеры, когда приложение свернуто, чтобы Android не выбрасывал
     // ошибку "Camera is disabled, probably due to a device policy!".
     const [appActive, setAppActive] = useState(() => AppState.currentState === 'active');
 

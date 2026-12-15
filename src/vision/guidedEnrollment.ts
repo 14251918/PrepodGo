@@ -42,6 +42,6 @@ export function checkGuidedPose(
     if (Math.abs(pitch) > 23) return reject('Верните телефон немного ближе к уровню лица.');
     if (Math.abs(pitch) < 12 || (step === 4 && (!previous[3] || pitch * previous[3].pitch >= 0)))
       return reject(GUIDED_STEPS[step]);
-  } else return reject('Неизвестный этап съёмки.');
+  } else return reject('Неизвестный этап съемки.');
   return { ok: true };
 }

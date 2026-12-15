@@ -31,7 +31,7 @@ function toTeacher(row: TeacherRow): Teacher {
   };
 }
 
-// Запись преподавателей и фото — в TeacherStore (одной транзакцией).
+// Запись преподавателей и фото - в TeacherStore (одной транзакцией).
 export interface TeacherRepository {
   getAll(): Promise<Teacher[]>;
   getById(id: string): Promise<Teacher | null>;

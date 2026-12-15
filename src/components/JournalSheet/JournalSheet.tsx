@@ -110,15 +110,15 @@ function Row({
   onPress: () => void;
 }) {
   const teacher = teachersById.get(entry.teacherId);
-  const title = teacher?.fullName ?? 'Преподаватель (удалён)';
+  const title = teacher?.fullName ?? 'Преподаватель (удален)';
   const department = teacher?.department?.trim() || '';
 
-  // Кто это ещё мог быть (без самого найденного преподавателя).
+  // Кто это еще мог быть (без самого найденного преподавателя).
   const others = entry.candidates
     .filter((c) => c.teacherId !== entry.teacherId)
     .map((c) => {
       const t = teachersById.get(c.teacherId);
-      return `${t ? shortName(t.fullName) : 'удалён'} ${pct(c.similarity)}`;
+      return `${t ? shortName(t.fullName) : 'удален'} ${pct(c.similarity)}`;
     });
 
   const tone = tones.mint;

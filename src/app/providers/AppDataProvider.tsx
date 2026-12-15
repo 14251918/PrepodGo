@@ -23,7 +23,7 @@ import { downloadPhotoBase64, fetchTeacherList, parseSource } from '../../data/s
 
 export type ImportResult = { added: number; skipped: number; withoutPhoto: number };
 
-// stage 'list': done = сколько преподавателей найдено, page/pages — какая кафедра по счёту.
+// stage 'list': done = сколько преподавателей найдено, page/pages - какая кафедра по счету.
 // stage 'save': done из total обработано.
 export type SiteProgress = {
   stage: 'list' | 'save';
@@ -46,7 +46,7 @@ type AppData = {
   error: string | null;
   teachers: Teacher[];
   settings: Settings;
-  // photos — полный итоговый набор фото преподавателя (см. PhotoDraft).
+  // photos - полный итоговый набор фото преподавателя (см. PhotoDraft).
   addTeacher(input: TeacherInput, photos: PhotoDraft[]): Promise<void>;
   updateTeacher(id: string, input: TeacherInput, photos: PhotoDraft[]): Promise<void>;
   saveGuidedFrame(
@@ -106,7 +106,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
         setSettings(stored);
         setReady(true);
 
-        // Если база пустая при первом запуске и в конфиге указан сайт кафедры —
+        // Если база пустая при первом запуске и в конфиге указан сайт кафедры -
         // один раз автоматически загружаем список преподавателей, фото и считаем эталоны.
         const source = parseSource(seed.source ?? '', seed.allDepartments);
         if (list.length === 0 && source && !(await settingsRepository.getFlag('autoSiteSyncDone'))) {
@@ -152,7 +152,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
             }
           })();
         } else {
-          // Досчитываем эмбеддинги у фото, у которых их ещё нет (после миграции или смены модели).
+          // Досчитываем эмбеддинги у фото, у которых их еще нет (после миграции или смены модели).
           reindexAll()
             .then((count) => {
               if (!cancelled && count > 0) return reloadTeachers();

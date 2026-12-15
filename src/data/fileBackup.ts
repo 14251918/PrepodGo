@@ -41,7 +41,7 @@ export function parseTeachersBackup(rawJson: string): ExportedTeacher[] {
   try {
     parsed = JSON.parse(rawJson);
   } catch {
-    throw new Error('Файл повреждён или не является JSON.');
+    throw new Error('Файл поврежден или не является JSON.');
   }
 
   if (!parsed || typeof parsed !== 'object') {
@@ -165,7 +165,7 @@ function makeBackupFileName(now: Date = new Date()): string {
 }
 
 // Сохраняет JSON-файл напрямую в выбранную пользователем папку через Android SAF.
-// Возвращает имя сохранённого файла или null, если выбор папки был отменён.
+// Возвращает имя сохраненного файла или null, если выбор папки был отменен.
 export async function saveBackupJsonToFile(json: string): Promise<string | null> {
   const fs = loadFs();
   const saf = fs.StorageAccessFramework;
@@ -185,7 +185,7 @@ export async function saveBackupJsonToFile(json: string): Promise<string | null>
   return fileName;
 }
 
-// Создаёт JSON-файл во временной папке и открывает системное меню «Поделиться».
+// Создает JSON-файл во временной папке и открывает системное меню «Поделиться».
 export async function shareBackupJson(json: string): Promise<void> {
   let Sharing: {
     isAvailableAsync(): Promise<boolean>;

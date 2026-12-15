@@ -104,7 +104,7 @@ export default function TeacherDetailsScreen({ teacherId }: { teacherId: string 
           )}
           {photos.some((p) => !p.hasEmbedding) ? (
             <AppText variant="caption">
-              Значок часов: по этому фото эталон ещё не посчитан и в распознавании не участвует.
+              Значок часов: по этому фото эталон еще не посчитан и в распознавании не участвует.
             </AppText>
           ) : null}
         </Card>

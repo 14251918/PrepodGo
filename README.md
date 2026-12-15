@@ -1,6 +1,20 @@
-# ПреподGo
+<p align="center">
+  <img src="assets/icon.png" alt="Иконка ПреподGo" width="88" />
+</p>
 
-Android-приложение для распознавания преподавателей по лицу с камеры телефона. Работает полностью локально на устройстве: видео, фото и база хранятся только на смартфоне и никуда не отправляются.
+<h1 align="center">ПреподGo</h1>
+
+<p align="center">
+  Офлайн Android-приложение для распознавания преподавателей по лицу с камеры телефона: видео, фото и база хранятся только на устройстве и никуда не отправляются.
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/teachers.png" alt="Список преподавателей в ПреподGo" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/enrollment.png" alt="Добавление фото и пошаговое сканирование лица" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/settings.png" alt="Настройки порогов и приватности" width="260" />
+</p>
 
 ## Что есть в приложении
 
@@ -39,8 +53,11 @@ Android-приложение для распознавания преподав�
 
 ## Установка готового APK
 
-1. Скачайте `PrepodGo-0.3.2-arm64.apk` из раздела [Releases](https://github.com/14251918/PrepodGo/releases) и установите на Android-телефон (`arm64-v8a`, Android 7.0+).
-2. Откройте приложение с включенным интернетом: при самом первом запуске оно само загрузит список преподавателей и их фото с сайта кафедры, посчитает эталоны и сразу будет готово к работе. Вручную ничего настраивать не нужно.
+1. Скачайте `PrepodGo-0.3.2-arm64.apk` и `SHA256SUMS.txt` из раздела [Releases](https://github.com/14251918/PrepodGo/releases) и при желании сверьте контрольную сумму:
+   ```powershell
+   Get-FileHash .\PrepodGo-0.3.2-arm64.apk -Algorithm SHA256
+   ```
+2. Установите APK на Android-телефон (`arm64-v8a`, Android 7.0+) и откройте с включенным интернетом: при самом первом запуске приложение само загрузит список преподавателей и их фото с сайта кафедры, посчитает эталоны и сразу будет готово к работе. Вручную ничего настраивать не нужно.
 3. После первой загрузки интернет больше не нужен, приложение работает полностью офлайн. При желании в карточку любого преподавателя можно добавить дополнительные фото с других ракурсов.
 
 В самом репозитории файл `src/data/teachers_seed.json` не содержит личных данных и фотографий, там указана только ссылка на открытую страницу кафедры для первичной загрузки.
@@ -66,10 +83,12 @@ powershell -ExecutionPolicy Bypass -File .\build-apk.ps1
 
 Если не хочется ставить Android SDK локально, в репозитории есть `Dockerfile` и `build-docker.ps1` для сборки `dist/PrepodGo-0.3.2-arm64.apk` в контейнере (Docker Desktop + WSL 2).
 
-## Стек
+## Стек и лицензия
 
 - React Native 0.86, Expo SDK 57, TypeScript
 - react-native-vision-camera, vision-camera-face-detection (Nitro Modules)
 - Google ML Kit Face Detection
 - LiteRT (TensorFlow Lite) + ArcFace `w600k_mbf` FP16
 - expo-sqlite
+
+Лицензия: [MIT](LICENSE).

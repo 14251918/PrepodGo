@@ -5,8 +5,8 @@ import { newId } from '../utils/id';
 import { getDb } from './database';
 import { writePhotos } from './PhotoRepository';
 
-// Все записи преподавателя и его фото — одной транзакцией:
-// при ошибке откатывается всё, «наполовину сохранённых» преподавателей не бывает.
+// Все записи преподавателя и его фото - одной транзакцией:
+// при ошибке откатывается все, «наполовину сохраненных» преподавателей не бывает.
 export const teacherStore = {
   async create(input: TeacherInput, photos: PhotoDraft[]): Promise<string> {
     const db = await getDb();
@@ -28,7 +28,7 @@ export const teacherStore = {
     return id;
   },
 
-  // photos — полный итоговый набор фото (см. writePhotos).
+  // photos - полный итоговый набор фото (см. writePhotos).
   async update(id: string, input: TeacherInput, photos: PhotoDraft[]): Promise<void> {
     const db = await getDb();
     await db.withTransactionAsync(async () => {
@@ -46,7 +46,7 @@ export const teacherStore = {
   },
 
   // Каждый принятый кадр сохраняет текущую форму целиком. Идентификаторы
-  // читаются внутри той же транзакции: повторное сохранение не создаёт дубликаты.
+  // читаются внутри той же транзакции: повторное сохранение не создает дубликаты.
   async saveGuidedFrame(id: string | undefined, input: TeacherInput, photos: PhotoDraft[]) {
     const db = await getDb();
     const teacherId = id ?? newId();

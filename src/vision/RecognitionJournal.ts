@@ -1,6 +1,6 @@
 // Журнал распознавания: кого камера опознала последними.
 // Хранятся только опознанные преподаватели (status === 'match'), неизвестные лица игнорируются.
-// Живёт только в памяти (до закрытия приложения), на телефон не сохраняется.
+// Живет только в памяти (до закрытия приложения), на телефон не сохраняется.
 
 export type JournalCandidate = { teacherId: string; similarity: number };
 
@@ -9,7 +9,7 @@ export type JournalEntry = {
   status: 'match';
   teacherId: string;
   similarity: number; // косинусное сходство лучшего кандидата (не вероятность)
-  candidates: JournalCandidate[]; // кто это ещё мог быть, по убыванию сходства
+  candidates: JournalCandidate[]; // кто это еще мог быть, по убыванию сходства
   firstSeen: number;
   lastSeen: number;
   count: number; // сколько раз человек появлялся (быстрые возвращения склеиваются в одну запись)
@@ -51,7 +51,7 @@ export class RecognitionJournal {
     this.commit();
   }
 
-  // trackKey — одно и то же лицо в кадре (идентификатор слежения с номером сеанса камеры).
+  // trackKey - одно и то же лицо в кадре (идентификатор слежения с номером сеанса камеры).
   // Неизвестные лица в журнал не записываются.
   record(trackKey: string, ev: JournalEvent): void {
     if (ev.status !== 'match' || !ev.teacherId) return;
@@ -70,7 +70,7 @@ export class RecognitionJournal {
         });
         return;
       }
-      // На том же треке теперь опознан другой человек — создаём/склеиваем запись для нового.
+      // На том же треке теперь опознан другой человек - создаем/склеиваем запись для нового.
     }
 
     const recent = this.findRecent(ev.teacherId, ev.time, null);
