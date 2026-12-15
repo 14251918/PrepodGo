@@ -9,9 +9,10 @@ type Props = {
   onChangeText: (text: string) => void;
   placeholder?: string;
   multiline?: boolean;
+  editable?: boolean;
 };
 
-export function TextField({ label, value, onChangeText, placeholder, multiline }: Props) {
+export function TextField({ label, value, onChangeText, placeholder, multiline, editable = true }: Props) {
   const [focused, setFocused] = useState(false);
 
   return (
@@ -20,6 +21,7 @@ export function TextField({ label, value, onChangeText, placeholder, multiline }
       <View style={[styles.box, focused && styles.focused, multiline && styles.multiline]}>
         <TextInput
           value={value}
+          editable={editable}
           onChangeText={onChangeText}
           placeholder={placeholder}
           placeholderTextColor={colors.muted}

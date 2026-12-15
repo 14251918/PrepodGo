@@ -49,6 +49,12 @@ type AppData = {
   // photos — полный итоговый набор фото преподавателя (см. PhotoDraft).
   addTeacher(input: TeacherInput, photos: PhotoDraft[]): Promise<void>;
   updateTeacher(id: string, input: TeacherInput, photos: PhotoDraft[]): Promise<void>;
+  saveGuidedFrame(
+    id: string | undefined,
+    input: TeacherInput,
+    photos: PhotoDraft[]
+  ): ReturnType<typeof teacherStore.saveGuidedFrame>;
+  appendPhoto: typeof teacherStore.appendPhoto;
   removeTeacher(id: string): Promise<void>;
   // Несколько преподавателей за одну операцию и одну перезагрузку списка.
   removeTeachers(ids: string[]): Promise<void>;
@@ -175,6 +181,32 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
     async (id: string, input: TeacherInput, photos: PhotoDraft[]) => {
       await teacherStore.update(id, input, photos);
       await reloadTeachers();
+    },
+    [reloadTeachers]
+  );
+
+  const saveGuidedFrame = useCallback(
+    async (id: string | undefined, input: TeacherInput, photos: PhotoDraft[]) => {
+      const result = await teacherStore.saveGuidedFrame(id, input, photos);
+      // Сбой обновления списка не должен превращать уже записанный кадр в ошибку записи.
+      try {
+        await reloadTeachers();
+      } catch (e) {
+        console.warn('reloadTeachers after guided save', e);
+      }
+      return result;
+    },
+    [reloadTeachers]
+  );
+
+  const appendPhoto = useCallback(
+    async (...args: Parameters<typeof teacherStore.appendPhoto>) => {
+      await teacherStore.appendPhoto(...args);
+      try {
+        await reloadTeachers();
+      } catch (e) {
+        console.warn('reloadTeachers after append', e);
+      }
     },
     [reloadTeachers]
   );
@@ -418,6 +450,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       settings,
       addTeacher,
       updateTeacher,
+      saveGuidedFrame,
+      appendPhoto,
       removeTeacher,
       removeTeachers,
       clearAll,
@@ -434,6 +468,8 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       settings,
       addTeacher,
       updateTeacher,
+      saveGuidedFrame,
+      appendPhoto,
       removeTeacher,
       removeTeachers,
       clearAll,

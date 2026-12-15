@@ -5,6 +5,7 @@ import type { RecognitionResult } from '../../domain/Recognition';
 import type { Teacher } from '../../domain/Teacher';
 import { fonts, tones } from '../../theme';
 import { shortName } from '../../utils/format';
+import { MAX_PHOTOS } from '../../utils/slots';
 
 type Size = { w: number; h: number };
 
@@ -18,9 +19,12 @@ type Props = {
   teachersById: Map<string, Teacher>;
   showSimilarity: boolean;
   onPressTeacher?: (teacherId: string) => void;
+  onAddPhoto?: (result: Extract<RecognitionResult, { status: 'match' }>) => void;
+  enrollmentThreshold?: number;
+  enrollmentBusy?: boolean;
 };
 
-export function FaceOverlay({ results, size, teachersById, showSimilarity, onPressTeacher }: Props) {
+export function FaceOverlay({ results, size, teachersById, showSimilarity, onPressTeacher, onAddPhoto, enrollmentThreshold = 0.6, enrollmentBusy }: Props) {
   if (size.w === 0 || size.h === 0) return null;
 
   return (
@@ -33,6 +37,9 @@ export function FaceOverlay({ results, size, teachersById, showSimilarity, onPre
           teacher={r.status === 'match' ? teachersById.get(r.teacherId) : undefined}
           showSimilarity={showSimilarity}
           onPressTeacher={onPressTeacher}
+          onAddPhoto={onAddPhoto}
+          enrollmentThreshold={enrollmentThreshold}
+          enrollmentBusy={enrollmentBusy}
         />
       ))}
     </View>
@@ -45,12 +52,18 @@ function FaceFrame({
   teacher,
   showSimilarity,
   onPressTeacher,
+  onAddPhoto,
+  enrollmentThreshold = 0.6,
+  enrollmentBusy,
 }: {
   result: RecognitionResult;
   size: Size;
   teacher?: Teacher;
   showSimilarity: boolean;
   onPressTeacher?: (teacherId: string) => void;
+  onAddPhoto?: (result: Extract<RecognitionResult, { status: 'match' }>) => void;
+  enrollmentThreshold?: number;
+  enrollmentBusy?: boolean;
 }) {
   const { box } = result.face;
   const tx = box.x * size.w;
@@ -88,7 +101,13 @@ function FaceFrame({
     ]).start();
   }, [tx, ty, ax, ay]);
 
-  const pillOffset = ty < 52 ? th + 10 : -42;
+  const canAdd = result.status === 'match' && !!teacher && !!onAddPhoto && result.similarity >= enrollmentThreshold && teacher.photosCount < MAX_PHOTOS;
+  const above = canAdd ? 80 : 42;
+  const labelHeight = canAdd ? 78 : 40;
+  const preferredY = ty >= above + 8 ? ty - above : ty + th + 10 + labelHeight <= size.h ? ty + th + 10 : Math.max(54, ty + 8);
+  const pillOffset = Math.max(4, Math.min(preferredY, size.h - labelHeight - 4)) - ty;
+  const pillX = Math.max(4, Math.min(tx, size.w - (canAdd ? 172 : 100)));
+  const labelX = useMemo(() => ax.interpolate({ inputRange: [0, 1], outputRange: [pillX - tx, pillX - tx + 1] }), [ax, pillX, tx]);
   const pillY = useMemo(
     () => ay.interpolate({ inputRange: [0, 1], outputRange: [pillOffset, pillOffset + 1] }),
     [ay, pillOffset]
@@ -196,9 +215,17 @@ function FaceFrame({
           left: 0,
           top: 0,
           maxWidth: size.w - 16,
-          transform: [{ translateX: ax }, { translateY: pillY }],
+          transform: [{ translateX: labelX }, { translateY: pillY }],
         }}
       >
+        {canAdd && result.status === 'match' && onAddPhoto ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Добавить фото в базу"
+            disabled={enrollmentBusy} onPress={() => onAddPhoto(result)}
+            style={[styles.pill, { backgroundColor: tones.mint.bg, borderColor: tones.mint.solid, marginBottom: 4, opacity: enrollmentBusy ? 0.6 : 1 }]}>
+            <Ionicons name="add-circle" size={17} color={tones.mint.fg} />
+            <Text style={[styles.pillText, { color: tones.mint.fg }]}>Добавить фото</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           disabled={!onPress}
           onPress={onPress}

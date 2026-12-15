@@ -24,6 +24,8 @@ import { squareAround } from '../vision/FaceDetector';
 import type { DetectedFaceInfo, FaceRect } from '../vision/FaceDetector';
 import { verifyEnrollmentPhoto } from '../vision/enrollment';
 import { photoRepository } from '../storage/PhotoRepository';
+import { autoFacePhoto } from '../vision/autoFacePhoto';
+import { galleryWarning } from '../vision/photoEnrollmentPolicy';
 import {
   AppText,
   Button,
@@ -34,6 +36,8 @@ import {
 } from '../components/Common';
 import { ActionSheet } from '../components/ActionSheet/ActionSheet';
 import type { SheetAction } from '../components/ActionSheet/ActionSheet';
+import { GuidedEnrollmentModal, type GuidedCapture } from '../components/GuidedEnrollmentModal/GuidedEnrollmentModal';
+import { GUIDED_COUNT } from '../vision/guidedEnrollment';
 import { FaceCaptureModal } from '../components/FaceCaptureModal/FaceCaptureModal';
 import { PhotoCropModal } from '../components/PhotoCropModal/PhotoCropModal';
 import type { PreparedPhoto } from '../components/PhotoCropModal/PhotoCropModal';
@@ -42,8 +46,7 @@ import { MAX_PHOTOS, countFilled, firstFreeFrom, visibleCellCount } from '../uti
 
 const PREPARE_WIDTH = 1280;
 const DETECT_WIDTH = 800;
-const ANGLE_LABELS = ['Прямо', 'Чуть влево', 'Чуть вправо', 'Другой свет'];
-const labelFor = (index: number) => ANGLE_LABELS[index] ?? `Фото ${index + 1}`;
+const labelFor = (index: number) => `Фото ${index + 1}`;
 
 const dataUri = (base64: string) => `data:image/jpeg;base64,${base64}`;
 
@@ -163,11 +166,13 @@ async function cropAndEmbed(photo: PreparedPhoto, rect: FaceRect): Promise<Captu
 export default function TeacherFormScreen({ teacherId }: { teacherId?: string }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { teachers, addTeacher, updateTeacher } = useAppData();
+  const { teachers, settings, addTeacher, updateTeacher, saveGuidedFrame } = useAppData();
   const { pop, setBackGuard } = useNav();
 
-  const teacher = teacherId ? teachers.find((item) => item.id === teacherId) : undefined;
-  const editing = Boolean(teacher);
+  const [savedTeacherId, setSavedTeacherId] = useState(teacherId);
+  const savedTeacherIdRef = useRef(teacherId);
+  const teacher = savedTeacherId ? teachers.find((item) => item.id === savedTeacherId) : undefined;
+  const editing = Boolean(savedTeacherId);
 
   const [fullName, setFullName] = useState(teacher?.fullName ?? '');
   const [department, setDepartment] = useState(teacher?.department ?? '');
@@ -180,11 +185,14 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
 
   const [loadingPhotos, setLoadingPhotos] = useState(Boolean(teacherId));
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [guidedCount, setGuidedCount] = useState(0);
   const [cameraSlot, setCameraSlot] = useState<number | null>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [queueDone, setQueueDone] = useState(0);
   const [queueTotal, setQueueTotal] = useState(0);
   const [preparing, setPreparing] = useState(false);
+  const autoBusy = useRef(false);
+  const [autoProgress, setAutoProgress] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -235,7 +243,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
   dirtyRef.current = dirty;
 
   const confirmExit = useCallback(() => {
-    Alert.alert('Выйти без сохранения?', 'Несохранённые изменения будут потеряны.', [
+    Alert.alert('Выйти без сохранения?', 'Несохранённые изменения будут потеряны. Уже сохранённые кадры сканирования останутся в базе.', [
       { text: 'Остаться', style: 'cancel' },
       { text: 'Выйти', style: 'destructive', onPress: pop },
     ]);
@@ -243,6 +251,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
 
   useEffect(() => {
     setBackGuard(() => {
+      if (autoBusy.current) return true;
       if (!dirtyRef.current) return false;
       confirmExit();
       return true;
@@ -251,6 +260,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
   }, [setBackGuard, confirmExit]);
 
   const requestExit = () => {
+    if (autoBusy.current) return;
     if (dirtyRef.current) confirmExit();
     else pop();
   };
@@ -326,12 +336,83 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     }
   };
 
+  const confirmPhotoIdentity = async (capture: Capture): Promise<boolean> => {
+    const refs = await photoRepository.listReferences(capture.embedding.modelVersion);
+    const id = savedTeacherIdRef.current;
+    const draftId = id ?? '__new_teacher_draft__';
+    // Учитываем уже выбранные фото текущей формы, ещё не записанные в SQLite.
+    const drafts = slotsRef.current.flatMap((s) => s?.embedding && s.embedding.modelVersion === capture.embedding.modelVersion
+      ? [{ teacherId: draftId, vector: s.embedding.vector }] : []);
+    const warning = galleryWarning(capture.embedding.vector, [...refs, ...drafts], draftId, settings.threshold);
+    if (!warning) return true;
+    const pct = (v: number) => `${Math.round(v * 100)}%`;
+    let message: string;
+    if (warning.kind === 'no-references') {
+      message = 'В базе пока нет подходящих эталонов для проверки личности.';
+    } else if (warning.kind === 'other') {
+      const other = teachers.find((t) => t.id === warning.best.teacherId);
+      message = `Фото больше похоже на другого человека: ${other?.fullName ?? 'другая карточка'} (${pct(warning.best.similarity)}).`;
+    } else {
+      message = warning.best.similarity < settings.threshold
+        ? `Лицо не похоже ни на кого из базы: лучшее сходство ${pct(warning.best.similarity)} (порог ${pct(settings.threshold)}).`
+        : `У выбранного человека нет достаточно похожего эталона. Лучшее сходство ${pct(warning.best.similarity)}.`;
+      if (warning.target) message += ` Сходство с выбранным: ${pct(warning.target.similarity)}.`;
+    }
+    return new Promise<boolean>((resolve) => Alert.alert('Проверьте личность на фото',
+      `${message}\n\nДобавить в карточку «${fullName.trim() || 'новый преподаватель'}» только если вы уверены, что это тот человек и он согласен?`, [
+        { text: 'Пропустить', style: 'cancel', onPress: () => resolve(false) },
+        { text: 'Всё равно добавить', style: 'destructive', onPress: () => resolve(true) },
+      ], { cancelable: false }));
+  };
+
+  const importAutoPhotos = async () => {
+    if (autoBusy.current || !fullName.trim()) return;
+    const free = MAX_PHOTOS - countFilled(slotsRef.current);
+    if (free <= 0) return;
+    autoBusy.current = true;
+    setPreparing(true);
+    let added = 0, skipped = 0;
+    const errors: string[] = [];
+    try {
+      const consent = await new Promise<boolean>((resolve) => Alert.alert('Добавление фото из галереи',
+        'Выбирайте снимки только одного человека с его согласия. Приложение автоматически вырежет лицо и запишет каждый принятый снимок в базу вместе с текущей формой.', [
+          { text: 'Отмена', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Выбрать фото', onPress: () => resolve(true) },
+        ], { cancelable: false }));
+      if (!consent) return;
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: free, quality: 1 });
+      if (result.canceled) return;
+      const assets = result.assets.slice(0, free);
+      for (let i = 0; i < assets.length; i++) {
+        setAutoProgress(`Обработка фото ${i + 1} из ${assets.length} · сохранено ${added}`);
+        try {
+          const capture = await autoFacePhoto(assets[i].uri);
+          if (slotsRef.current.some((s) => s?.image === capture.thumb)) throw new Error('Этот снимок уже добавлен.');
+          if (!(await confirmPhotoIdentity(capture))) { skipped++; continue; }
+          await persistGuidedCapture(capture);
+          added++;
+        } catch (error) {
+          skipped++;
+          errors.push(`Фото ${i + 1}: ${error instanceof Error ? error.message : 'Не удалось обработать'}`);
+        }
+      }
+      Alert.alert('Загрузка завершена', `Сохранено: ${added}. Пропущено: ${skipped}.` + (errors.length ? `\n\n${errors.slice(0, 5).join('\n')}` : ''));
+    } catch (error) {
+      Alert.alert('Ошибка загрузки', error instanceof Error ? error.message : 'Не удалось открыть галерею.');
+    } finally {
+      autoBusy.current = false;
+      setPreparing(false);
+      setAutoProgress(null);
+    }
+  };
+
   const applyCrop = async (rect: FaceRect) => {
     const item = queue[0];
     if (!item || applying) return;
     setApplying(true);
     try {
       const capture = await cropAndEmbed(item.photo, rect);
+      if (!(await confirmPhotoIdentity(capture))) { advanceQueue(); return; }
 
       let slot = item.slot;
       if (slot === undefined) {
@@ -424,7 +505,7 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
 
     setSaving(true);
     try {
-      if (teacher) await updateTeacher(teacher.id, input, photos);
+      if (savedTeacherIdRef.current) await updateTeacher(savedTeacherIdRef.current, input, photos);
       else await addTeacher(input, photos);
       pop();
     } catch (error) {
@@ -432,6 +513,25 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
       setSaving(false);
       Alert.alert('Не удалось сохранить', 'Ничего не изменено. Попробуйте ещё раз.');
     }
+  };
+
+  const persistGuidedCapture = async (capture: GuidedCapture) => {
+    const next = [...slotsRef.current];
+    const slot = firstFreeFrom(next, 0);
+    if (slot < 0) throw new Error('Нет свободных ячеек.');
+    if (!fullName.trim()) throw new Error('Укажите ФИО.');
+    next[slot] = { image: capture.thumb, embedding: capture.embedding, changed: true };
+    const photos: PhotoDraft[] = next.flatMap((s, i) => s
+      ? [{ id: s.id, slot: i, image: s.image, embedding: s.embedding, changed: s.changed }] : []);
+    const result = await saveGuidedFrame(savedTeacherIdRef.current, {
+      fullName: fullName.trim(), department: department.trim(), description: description.trim(),
+    }, photos);
+    savedTeacherIdRef.current = result.teacherId;
+    setSavedTeacherId(result.teacherId);
+    const bySlot = new Map(result.photos.map((p) => [p.slot, p.id]));
+    const persisted = next.map((s, i) => s ? { ...s, id: bySlot.get(i), changed: false } : null);
+    loadedIdsRef.current = result.photos.map((p) => p.id);
+    commit(persisted);
   };
 
   const manageSlot = sheet?.kind === 'manage' ? slots[sheet.slot] : null;
@@ -453,18 +553,21 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
         <Card style={{ gap: 14 }}>
           <TextField
             label="ФИО"
+            editable={!preparing && !applying && !saving}
             value={fullName}
             onChangeText={setFullName}
             placeholder="Иванова Мария Сергеевна"
           />
           <TextField
             label="Кафедра"
+            editable={!preparing && !applying && !saving}
             value={department}
             onChangeText={setDepartment}
             placeholder="Кафедра высшей математики"
           />
           <TextField
             label="Заметка"
+            editable={!preparing && !applying && !saving}
             value={description}
             onChangeText={setDescription}
             placeholder="Необязательно"
@@ -479,9 +582,29 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
           <AppText variant="caption">
             Нажмите на пустую ячейку, чтобы добавить фото именно в неё. Нажмите на фото, чтобы
             посмотреть, подправить рамку, заменить или удалить его. Изменения применяются кнопкой
-            «Сохранить».
+            «Сохранить». При сканировании с подсказками форма сохраняется автоматически после каждого принятого кадра.
           </AppText>
         </View>
+
+        <Card style={{ gap: 10 }}>
+          <AppText variant="h3">Автозагрузка фото</AppText>
+          <AppText variant="caption">Выберите одно или несколько фото одного человека. Лицо вырезается по bbox, эмбеддинг и фото сразу сохраняются. При низком сходстве или совпадении с другой карточкой потребуется подтверждение.</AppText>
+          <Button title="Загрузить фото" icon="images-outline" loading={autoProgress !== null}
+            disabled={!fullName.trim() || loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
+            onPress={() => void importAutoPhotos()} />
+          {autoProgress && <AppText variant="caption">{autoProgress}</AppText>}
+        </Card>
+
+        <Card style={{ gap: 10 }}>
+          <AppText variant="h3">Добавление лица с подсказками</AppText>
+          <AppText variant="caption">Основная (задняя) камера. До 5 ракурсов: перемещайте телефон вокруг неподвижного человека. Каждый зелёный шаг сразу сохраняет фото и текущую форму в базу.</AppText>
+          <Button title="Начать сканирование лица" icon="scan-outline"
+            disabled={!fullName.trim() || loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
+            onPress={() => setGuidedCount(Math.min(GUIDED_COUNT, MAX_PHOTOS - countFilled(slotsRef.current)))} />
+          {!fullName.trim() && <AppText variant="caption">Сначала укажите ФИО.</AppText>}
+          {filled >= MAX_PHOTOS && <AppText variant="caption">Нет свободных ячеек.</AppText>}
+          {filled < MAX_PHOTOS && MAX_PHOTOS - filled < GUIDED_COUNT && <AppText variant="caption">Доступна сокращённая серия: {MAX_PHOTOS - filled} фото.</AppText>}
+        </Card>
 
         {loadingPhotos ? (
           <AppText variant="caption" center>
@@ -572,6 +695,12 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
         actions={sheetActions()}
         onClose={() => setSheet(null)}
       />
+
+      {guidedCount > 0 && <GuidedEnrollmentModal
+        targetCount={guidedCount}
+        onClose={() => setGuidedCount(0)}
+        onPersist={persistGuidedCapture}
+      />}
 
       <FaceCaptureModal
         visible={cameraSlot !== null}

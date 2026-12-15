@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Modal, StyleSheet, View } from 'react-native';
 import type { GestureResponderEvent, LayoutChangeEvent } from 'react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
+import * as FileSystem from 'expo-file-system/legacy';
+import { autoFacePhoto, prepareNativeFaceCrop, photoDataUri, type AutoFacePhoto } from '../vision/autoFacePhoto';
+import { enrollmentThreshold, livePhotoMatch } from '../vision/photoEnrollmentPolicy';
+import { MAX_PHOTOS } from '../utils/slots';
 import { useCameraPermission } from 'react-native-vision-camera';
 import type { Face } from 'vision-camera-face-detection';
 import { Ionicons } from '@expo/vector-icons';
@@ -78,9 +82,11 @@ function vectorSignature(v: number[] | null): string {
 export default function ScannerScreen() {
   const insets = useSafeAreaInsets();
   const bottomInset = useTabBarInset();
-  const { teachers, settings, updateSettings } = useAppData();
+  const { teachers, settings, updateSettings, appendPhoto } = useAppData();
   const { push, stack } = useNav();
   const paused = stack.length > 0;
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
   const { hasPermission, requestPermission } = useCameraPermission();
   const indexing = useIndexing();
 
@@ -95,6 +101,14 @@ export default function ScannerScreen() {
   const [zoomRange, setZoomRange] = useState<{ min: number; max: number } | null>(null);
   const [zoomNow, setZoomNow] = useState<number | null>(null);
   const [multiHint, setMultiHint] = useState(false);
+  const [enrollmentBusy, setEnrollmentBusy] = useState(false);
+  const enrollmentBusyRef = useRef(false);
+  const [review, setReview] = useState<{ capture: AutoFacePhoto; teacherId: string; fullName: string; similarity: number } | null>(null);
+  const [savingPhoto, setSavingPhoto] = useState(false);
+  const savingPhotoRef = useRef(false);
+  const nativeCrops = useRef(new Map<string, { base64: string; time: number }>());
+  const actualFaces = useRef(0);
+  const saveThreshold = enrollmentThreshold(settings.threshold, settings.enrollmentThreshold);
 
   const thresholdRef = useRef(settings.threshold);
   thresholdRef.current = settings.threshold;
@@ -112,6 +126,8 @@ export default function ScannerScreen() {
   const roundRobinRef = useRef(0);
   const sharedUntilRef = useRef(0);
   const sessionRef = useRef(0);
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; sessionRef.current += 1; }; }, []);
   const snapshotBusyRef = useRef(false);
   const lastSnapshotRef = useRef(0);
 
@@ -260,6 +276,13 @@ export default function ScannerScreen() {
         setCameraReady(true);
       }
 
+      actualFaces.current = found.length;
+      const frameCrops = new Map<string, { base64: string; time: number }>();
+      const cropCounts = new Map<string, number>();
+      for (const face of found) {
+        const crop = face.base64;
+        if (crop && crop.length > 64) cropCounts.set(crop, (cropCounts.get(crop) ?? 0) + 1);
+      }
       const prevTracks = liveRef.current;
       const usedPrev = new Set<number>();
       const nextTracks: LiveFace[] = [];
@@ -341,6 +364,8 @@ export default function ScannerScreen() {
         }
 
         nextTracks.push(lf);
+        const crop = face.base64;
+        if (crop && crop.length > 64 && cropCounts.get(crop) === 1) frameCrops.set(lf.key, { base64: crop, time: now });
         if (frontal) {
           frontalFaces.push({ key: lf.key, face, liveFace: lf });
         } else {
@@ -356,6 +381,7 @@ export default function ScannerScreen() {
         }
       }
       liveRef.current = nextTracks;
+      nativeCrops.current = frameCrops;
 
       if (frontalFaces.length > 0 && now - lastProcessedAllRef.current >= PROCESS_INTERVAL_MS) {
         lastProcessedAllRef.current = now;
@@ -506,7 +532,85 @@ export default function ScannerScreen() {
       ? { label: 'Несколько лиц: распознаю по одному', tone: 'sky' as Tone }
       : STATE_CHIP[state];
 
-  const openTeacher = (teacherId: string) => push({ name: 'TeacherDetails', teacherId });
+  const openTeacher = (teacherId: string) => { if (!enrollmentBusyRef.current) push({ name: 'TeacherDetails', teacherId }); };
+
+  const resetAfterReview = () => {
+    liveRef.current = [];
+    nativeCrops.current.clear();
+    actualFaces.current = 0;
+    matcher.clearTracks();
+    setResults([]);
+  };
+  const closePhotoReview = () => {
+    if (savingPhotoRef.current) return;
+    resetAfterReview();
+    setReview(null);
+    enrollmentBusyRef.current = false;
+    setEnrollmentBusy(false);
+  };
+
+  const addFromScanner = async (result: Extract<RecognitionResult, { status: 'match' }>) => {
+    if (enrollmentBusyRef.current || paused) return;
+    const teacher = teachersById.get(result.teacherId);
+    const track = liveRef.current.find((f) => f.key === result.face.id);
+    const decision = matcher.decision(result.face.id);
+    if (!teacher || teacher.photosCount >= MAX_PHOTOS || !track || Date.now() - track.seenAt > FACE_HOLD_MS ||
+      decision.status !== 'match' || decision.teacherId !== teacher.id || decision.similarity < saveThreshold) {
+      Alert.alert('Кадр устарел', 'Снова наведите камеру на человека и дождитесь уверенного совпадения.');
+      return;
+    }
+    enrollmentBusyRef.current = true;
+    setEnrollmentBusy(true);
+    const token = sessionRef.current;
+    try {
+      const cached = nativeCrops.current.get(track.key);
+      let capture: AutoFacePhoto | null = null;
+      if (cached && Date.now() - cached.time <= FACE_HOLD_MS) {
+        try { capture = await prepareNativeFaceCrop(cached.base64); }
+        catch (e) { console.warn('native face crop not usable', e); }
+      }
+      // Без индивидуальной вырезки используем снимок превью только для одного лица.
+      // Не берём соседнее лицо по устаревшему bbox в групповом кадре.
+      if (!capture) {
+        if (actualFaces.current !== 1 || snapshotBusyRef.current || sessionRef.current !== token) throw new Error('Не удалось получить отдельное фото. Оставьте в кадре только нужного человека и попробуйте снова.');
+        snapshotBusyRef.current = true;
+        try {
+          const snap = await cameraHandle.current?.takeSilentSnapshot();
+          if (!snap) throw new Error('Камера не вернула снимок. Попробуйте автозагрузку из галереи.');
+          try { capture = await autoFacePhoto(snap.uri); }
+          finally { try { await FileSystem.deleteAsync(snap.uri, { idempotent: true }); } catch { /* cache cleanup */ } }
+        } finally { snapshotBusyRef.current = false; }
+      }
+      if (!capture || sessionRef.current !== token) throw new Error('Камера переключилась. Повторите попытку.');
+      const refs = await photoRepository.listReferences(capture.embedding.modelVersion);
+      const match = livePhotoMatch(capture.embedding.vector, refs, teacher.id, saveThreshold);
+      if (!match) throw new Error('Сам сохраняемый кадр не прошёл порог сходства или похож на другую карточку. Наведитесь ещё раз.');
+      if (!mountedRef.current || pausedRef.current || sessionRef.current !== token) throw new Error('Камера переключилась.');
+      setReview({ capture, teacherId: teacher.id, fullName: teacher.fullName, similarity: match.similarity });
+    } catch (error) {
+      enrollmentBusyRef.current = false;
+      setEnrollmentBusy(false);
+      if (mountedRef.current && !pausedRef.current) Alert.alert('Фото не добавлено', error instanceof Error ? error.message : 'Не удалось получить фото.');
+    }
+  };
+
+  const saveReviewedPhoto = async () => {
+    if (!review || savingPhotoRef.current) return;
+    savingPhotoRef.current = true;
+    setSavingPhoto(true);
+    try {
+      const refs = await photoRepository.listReferences(review.capture.embedding.modelVersion);
+      if (!livePhotoMatch(review.capture.embedding.vector, refs, review.teacherId, saveThreshold)) throw new Error('Сходство больше не проходит порог.');
+      await appendPhoto(review.teacherId, review.capture.thumb, review.capture.embedding);
+      resetAfterReview();
+      setReview(null);
+      enrollmentBusyRef.current = false;
+      setEnrollmentBusy(false);
+      Alert.alert('Фото сохранено', `Добавлено в карточку «${review.fullName}».`);
+    } catch (error) {
+      Alert.alert('Не удалось сохранить фото', error instanceof Error ? error.message : 'Повторите попытку.');
+    } finally { savingPhotoRef.current = false; setSavingPhoto(false); }
+  };
 
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
@@ -514,10 +618,12 @@ export default function ScannerScreen() {
   };
 
   const switchCamera = (next: 'front' | 'back') => {
-    if (next === facing) return;
+    if (next === facing || enrollmentBusyRef.current) return;
     sessionRef.current += 1;
     readyRef.current = false;
     liveRef.current = [];
+    nativeCrops.current.clear();
+    actualFaces.current = 0;
     lastProcessedAllRef.current = 0;
     sharedUntilRef.current = 0;
     setMultiHint(false);
@@ -660,7 +766,7 @@ export default function ScannerScreen() {
                 key={facing}
                 ref={cameraHandle}
                 facing={facing}
-                paused={paused}
+                paused={paused || review !== null}
                 w={view.dispW}
                 h={view.dispH}
                 onFaceScanned={onFaceScanned}
@@ -676,6 +782,9 @@ export default function ScannerScreen() {
             teachersById={teachersById}
             showSimilarity={settings.showSimilarity}
             onPressTeacher={openTeacher}
+            onAddPhoto={(result) => void addFromScanner(result)}
+            enrollmentThreshold={saveThreshold}
+            enrollmentBusy={enrollmentBusy}
           />
 
           <View style={styles.topRow} pointerEvents="box-none">
@@ -705,12 +814,28 @@ export default function ScannerScreen() {
           ) : null}
         </View>
       )}
+      <Modal visible={review !== null} transparent animationType="fade" onRequestClose={closePhotoReview}>
+        <View style={styles.reviewBackdrop}>
+          <Card style={{ gap: 12, padding: 20 }}>
+            <AppText variant="h2" center>Добавить фото в базу?</AppText>
+            {review && <>
+              <Image source={{ uri: photoDataUri(review.capture.thumb) }} style={styles.reviewImage} resizeMode="contain" />
+              <AppText variant="h3" center>{review.fullName}</AppText>
+              <AppText variant="caption" center>Сходство этого снимка: {Math.round(review.similarity * 100)}%. Проверьте, что это нужный человек и он согласен на добавление.</AppText>
+            </>}
+            <Button title="Сохранить фото" loading={savingPhoto} onPress={() => void saveReviewedPhoto()} />
+            <Button title="Отмена" variant="soft" disabled={savingPhoto} onPress={closePhotoReview} />
+          </Card>
+        </View>
+      </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, paddingHorizontal: 16, backgroundColor: colors.bg },
+  reviewBackdrop: { flex: 1, justifyContent: 'center', padding: 24, backgroundColor: 'rgba(0,0,0,0.65)' },
+  reviewImage: { width: '100%', height: 230, borderRadius: radius.lg },
   header: { paddingHorizontal: 4 },
   cameraCard: {
     flex: 1,

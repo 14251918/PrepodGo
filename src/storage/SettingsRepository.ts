@@ -1,8 +1,10 @@
 import { getDb } from './database';
+import { DEFAULT_ENROLLMENT_THRESHOLD } from '../vision/photoEnrollmentPolicy';
 
 export type Settings = {
   // Порог совпадения: косинусное сходство векторов модели ArcFace w600k_mbf (не вероятность).
   threshold: number;
+  enrollmentThreshold: number;
   showSimilarity: boolean;
   // Последняя выбранная камера сканера: при возврате на вкладку и после перезапуска остаётся она.
   cameraFacing: 'front' | 'back';
@@ -12,6 +14,7 @@ export type Settings = {
 // чужие обычно до 0.25 (p95 ~0.16), свои под реальным светом и тенями 0.42–0.85.
 export const DEFAULT_SETTINGS: Settings = {
   threshold: 0.4,
+  enrollmentThreshold: DEFAULT_ENROLLMENT_THRESHOLD,
   showSimilarity: true,
   cameraFacing: 'front',
 };
@@ -29,7 +32,15 @@ export const settingsRepository = {
     const map = new Map(rows.map((r) => [r.key, r.value]));
 
     const threshold = Number(map.get(THRESHOLD_KEY));
+    const enrollment = Number(map.get('enrollmentThreshold'));
     return {
+      enrollmentThreshold:
+        map.has('enrollmentThreshold') &&
+        Number.isFinite(enrollment) &&
+        enrollment >= 0.3 &&
+        enrollment <= 0.9
+          ? enrollment
+          : DEFAULT_SETTINGS.enrollmentThreshold,
       threshold:
         map.has(THRESHOLD_KEY) && Number.isFinite(threshold)
           ? threshold
@@ -44,6 +55,9 @@ export const settingsRepository = {
   async set(patch: Partial<Settings>): Promise<void> {
     const db = await getDb();
     const entries: [string, string][] = [];
+    if (patch.enrollmentThreshold !== undefined) {
+      entries.push(['enrollmentThreshold', String(patch.enrollmentThreshold)]);
+    }
     if (patch.threshold !== undefined) entries.push([THRESHOLD_KEY, String(patch.threshold)]);
     if (patch.showSimilarity !== undefined) {
       entries.push(['showSimilarity', patch.showSimilarity ? '1' : '0']);
