@@ -15,3 +15,7 @@ __pycache__/
 .vscode/
 *.apk
 *.aab
+signing.local.properties
+*.jks
+*.keystore
+*.p12

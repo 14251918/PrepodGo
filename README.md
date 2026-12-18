@@ -77,6 +77,8 @@ cd android
 powershell -ExecutionPolicy Bypass -File .\build-apk.ps1
 ```
 
+Подпись release: создайте рядом с `package.json` файл `signing.local.properties` (он в `.gitignore`) со строкой `signingProperties=<путь к properties-файлу>`, где лежат `storeFile`, `storePassword`, `keyAlias` и `keyPassword`. Вместо файла можно задать переменную окружения `PREPODGO_SIGNING_PROPERTIES`. APK подписывается схемами v2 + v3, нативные библиотеки хранятся несжатыми и выровненными по 16 КБ (`extractNativeLibs=false`). Без ключа release собирается с отладочной подписью.
+
 Если не хочется ставить Android SDK локально, в репозитории есть `Dockerfile` и `build-docker.ps1` для сборки `dist/PrepodGo-0.3.2-arm64.apk` в контейнере (Docker Desktop + WSL 2).
 
 ## Стек и лицензия

@@ -983,6 +983,50 @@ class HybridFaceScannerOutput(
   }
 }
 
+// Release-подпись: ключ и пароли лежат вне репозитория. Путь к properties-файлу
+// (storeFile, storePassword, keyAlias, keyPassword) берется из переменной окружения
+// PREPODGO_SIGNING_PROPERTIES или из локального файла signing.local.properties
+// (ключ signingProperties), который не попадает в git. Без них release
+// собирается с отладочным ключом, как в шаблоне Expo.
+const RELEASE_SIGNING_GRADLE = `__MARKER__: локальный release-ключ (v2 + v3)
+def prepodgoSigningProps = null
+def prepodgoSigningPath = System.getenv('PREPODGO_SIGNING_PROPERTIES')
+def prepodgoLocalSigning = new File(rootDir.parentFile, 'signing.local.properties')
+if (!prepodgoSigningPath && prepodgoLocalSigning.exists()) {
+    def local = new Properties()
+    prepodgoLocalSigning.withInputStream { local.load(it) }
+    prepodgoSigningPath = local.getProperty('signingProperties')
+}
+if (prepodgoSigningPath && new File(prepodgoSigningPath).exists()) {
+    prepodgoSigningProps = new Properties()
+    new File(prepodgoSigningPath).withInputStream { prepodgoSigningProps.load(it) }
+}
+android {
+    signingConfigs {
+        if (prepodgoSigningProps != null) {
+            release {
+                storeFile file(prepodgoSigningProps.getProperty('storeFile'))
+                storePassword prepodgoSigningProps.getProperty('storePassword')
+                keyAlias prepodgoSigningProps.getProperty('keyAlias')
+                keyPassword prepodgoSigningProps.getProperty('keyPassword')
+                enableV1Signing false
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (prepodgoSigningProps != null) {
+                signingConfig signingConfigs.release
+            } else {
+                logger.warn('PrepodGo: release-ключ не найден, APK будет подписан отладочным ключом')
+            }
+        }
+    }
+}
+`;
+
 module.exports = function withTfliteModel(config) {
   config = withDangerousMod(config, [
     'android',
@@ -1028,12 +1072,16 @@ module.exports = function withTfliteModel(config) {
         '    }\n' +
         '}\n';
     }
+    const signingMarker = '// withReleaseSigning';
+    if (cfg.modResults.language === 'groovy' && !cfg.modResults.contents.includes(signingMarker)) {
+      cfg.modResults.contents += '\n' + RELEASE_SIGNING_GRADLE.replace('__MARKER__', signingMarker);
+    }
     return cfg;
   });
 
   config = withGradleProperties(config, (cfg) => {
     const desired = {
-      'expo.useLegacyPackaging': 'true',
+      'expo.useLegacyPackaging': 'false',
       'expo.gif.enabled': 'false',
       'expo.webp.enabled': 'false',
       'EX_DEV_CLIENT_NETWORK_INSPECTOR': 'false',
