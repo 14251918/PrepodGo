@@ -13,15 +13,20 @@ test('отдельный порог не опускается ниже поро�
 test('галерея принимает совпадение с выбранным человеком', () => {
   expect(galleryWarning([1, 0, 0], refs, 'a', 0.4)).toBeNull();
 });
-test('галерея предупреждает при отсутствии сходства со всей базой', () => {
+test('новый человек без совпадений в базе не вызывает предупреждения', () => {
+  expect(galleryWarning([0, 0, 1], refs, undefined, 0.4)).toBeNull();
+  expect(galleryWarning([0, 0, 1], refs, 'new-empty', 0.4)).toBeNull();
+});
+test('существующий человек с эталонами предупреждает при низком сходстве с собой', () => {
   expect(galleryWarning([0, 0, 1], refs, 'a', 0.4)?.kind).toBe('low');
 });
 test('галерея предупреждает о другой карточке', () => {
   expect(galleryWarning([0, 1, 0], refs, 'a', 0.4)?.kind).toBe('other');
   expect(galleryWarning([0, 1, 0], refs, undefined, 0.4)?.kind).toBe('other');
 });
-test('при отсутствии эталонов нужно подтверждение', () => {
-  expect(galleryWarning([1, 0, 0], [], 'a', 0.4)?.kind).toBe('no-references');
+test('при отсутствии эталонов первое фото принимается без предупреждения', () => {
+  expect(galleryWarning([1, 0, 0], [], 'a', 0.4)).toBeNull();
+  expect(galleryWarning([1, 0, 0], [], undefined, 0.4)).toBeNull();
 });
 test('проверяется сохраняемый вектор, а не только решение трека', () => {
   expect(livePhotoMatch([1, 0, 0], refs, 'a', 0.6)?.teacherId).toBe('a');
@@ -34,6 +39,6 @@ test('неоднозначное совпадение между людьми з
 test('несколько фото одного человека не считаются разными кандидатами', () => {
   expect(rankPhoto([1, 0, 0], refs)).toHaveLength(2);
 });
-test('повреждённые эталоны не участвуют в сравнении', () => {
+test('поврежденные эталоны не участвуют в сравнении', () => {
   expect(rankPhoto([1, 0, 0], [{ teacherId: 'a', vector: [1] }, { teacherId: 'b', vector: [NaN, 1, 0] }, { teacherId: 'c', vector: [0, 0, 0] }])).toEqual([]);
 });

@@ -26,10 +26,12 @@ import { verifyEnrollmentPhoto } from '../vision/enrollment';
 import { photoRepository } from '../storage/PhotoRepository';
 import { autoFacePhoto } from '../vision/autoFacePhoto';
 import { galleryWarning } from '../vision/photoEnrollmentPolicy';
+import { collectTopDepartments } from '../vision/photoClustering';
 import {
   AppText,
   Button,
   Card,
+  Chip,
   IconButton,
   StatusBarScrim,
   TextField,
@@ -46,7 +48,7 @@ import { MAX_PHOTOS, countFilled, firstFreeFrom, visibleCellCount } from '../uti
 
 const PREPARE_WIDTH = 1280;
 const DETECT_WIDTH = 800;
-const labelFor = (index: number) => `Фото ${index + 1}`;
+const labelFor = (index: number) => (index === 0 ? 'Главное' : `Фото ${index + 1}`);
 
 const dataUri = (base64: string) => `data:image/jpeg;base64,${base64}`;
 
@@ -265,8 +267,14 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     else pop();
   };
 
-  const tileSize = Math.floor((width - 32 - 12) / 2);
-  const cellCount = visibleCellCount(slots);
+  const tileSize = Math.floor((width - 32 - 20) / 3);
+  const cellCount = visibleCellCount(slots, 3);
+  const departmentSuggestions = React.useMemo(() => {
+    const all = collectTopDepartments(teachers, 8);
+    const q = department.trim().toLowerCase();
+    if (!q) return all.slice(0, 6);
+    return all.filter((d) => d.toLowerCase().includes(q) && d.toLowerCase() !== q).slice(0, 6);
+  }, [teachers, department]);
 
   const startQueue = (items: QueueItem[]) => {
     setQueue(items);
@@ -341,64 +349,96 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     const id = savedTeacherIdRef.current;
     const draftId = id ?? '__new_teacher_draft__';
     // Учитываем уже выбранные фото текущей формы, еще не записанные в SQLite.
-    const drafts = slotsRef.current.flatMap((s) => s?.embedding && s.embedding.modelVersion === capture.embedding.modelVersion
-      ? [{ teacherId: draftId, vector: s.embedding.vector }] : []);
-    const warning = galleryWarning(capture.embedding.vector, [...refs, ...drafts], draftId, settings.threshold);
+    const drafts = slotsRef.current.flatMap((s) =>
+      s?.embedding && s.embedding.modelVersion === capture.embedding.modelVersion
+        ? [{ teacherId: draftId, vector: s.embedding.vector }]
+        : []
+    );
+    const warning = galleryWarning(
+      capture.embedding.vector,
+      [...refs, ...drafts],
+      id ? draftId : drafts.length > 0 ? draftId : undefined,
+      settings.threshold
+    );
     if (!warning) return true;
     const pct = (v: number) => `${Math.round(v * 100)}%`;
     let message: string;
-    if (warning.kind === 'no-references') {
-      message = 'В базе пока нет подходящих эталонов для проверки личности.';
-    } else if (warning.kind === 'other') {
+    if (warning.kind === 'other') {
       const other = teachers.find((t) => t.id === warning.best.teacherId);
-      message = `Фото больше похоже на другого человека: ${other?.fullName ?? 'другая карточка'} (${pct(warning.best.similarity)}).`;
+      message = `Это лицо похоже на уже существующую карточку: ${other?.fullName ?? 'другой преподаватель'} (${pct(warning.best.similarity)}).`;
     } else {
-      message = warning.best.similarity < settings.threshold
-        ? `Лицо не похоже ни на кого из базы: лучшее сходство ${pct(warning.best.similarity)} (порог ${pct(settings.threshold)}).`
-        : `У выбранного человека нет достаточно похожего эталона. Лучшее сходство ${pct(warning.best.similarity)}.`;
-      if (warning.target) message += ` Сходство с выбранным: ${pct(warning.target.similarity)}.`;
+      message = `Фото слабо похоже на уже добавленные снимки этой карточки (${warning.target ? pct(warning.target.similarity) : 'нет сходства'}).`;
     }
-    return new Promise<boolean>((resolve) => Alert.alert('Проверьте личность на фото',
-      `${message}\n\nДобавить в карточку «${fullName.trim() || 'новый преподаватель'}» только если вы уверены, что это тот человек и он согласен?`, [
-        { text: 'Пропустить', style: 'cancel', onPress: () => resolve(false) },
-        { text: 'Все равно добавить', style: 'destructive', onPress: () => resolve(true) },
-      ], { cancelable: false }));
+    return new Promise<boolean>((resolve) =>
+      Alert.alert(
+        'Проверьте личность на фото',
+        `${message}\n\nВсе равно добавить в карточку «${fullName.trim() || 'новый преподаватель'}»?`,
+        [
+          { text: 'Пропустить', style: 'cancel', onPress: () => resolve(false) },
+          { text: 'Все равно добавить', style: 'destructive', onPress: () => resolve(true) },
+        ],
+        { cancelable: false }
+      )
+    );
   };
 
-  const importAutoPhotos = async () => {
-    if (autoBusy.current || !fullName.trim()) return;
+  const importAutoPhotos = async (startSlot = 0) => {
+    if (autoBusy.current) return;
     const free = MAX_PHOTOS - countFilled(slotsRef.current);
-    if (free <= 0) return;
+    if (free <= 0) {
+      Alert.alert('Достаточно фото', `Можно добавить не больше ${MAX_PHOTOS} фото.`);
+      return;
+    }
     autoBusy.current = true;
     setPreparing(true);
-    let added = 0, skipped = 0;
+    let added = 0;
+    let skipped = 0;
     const errors: string[] = [];
     try {
-      const consent = await new Promise<boolean>((resolve) => Alert.alert('Добавление фото из галереи',
-        'Выбирайте снимки только одного человека с его согласия. Приложение автоматически вырежет лицо и запишет каждый принятый снимок в базу вместе с текущей формой.', [
-          { text: 'Отмена', style: 'cancel', onPress: () => resolve(false) },
-          { text: 'Выбрать фото', onPress: () => resolve(true) },
-        ], { cancelable: false }));
-      if (!consent) return;
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: free, quality: 1 });
-      if (result.canceled) return;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: free,
+        quality: 1,
+      });
+      if (result.canceled || result.assets.length === 0) return;
       const assets = result.assets.slice(0, free);
-      for (let i = 0; i < assets.length; i++) {
-        setAutoProgress(`Обработка фото ${i + 1} из ${assets.length} · сохранено ${added}`);
+      let cursor = startSlot;
+      for (let i = 0; i < assets.length; i += 1) {
+        setAutoProgress(`Обработка ${i + 1} из ${assets.length} · добавлено ${added}`);
         try {
           const capture = await autoFacePhoto(assets[i].uri);
-          if (slotsRef.current.some((s) => s?.image === capture.thumb)) throw new Error('Этот снимок уже добавлен.');
-          if (!(await confirmPhotoIdentity(capture))) { skipped++; continue; }
-          await persistGuidedCapture(capture);
-          added++;
+          if (slotsRef.current.some((s) => s?.image === capture.thumb)) {
+            throw new Error('Этот снимок уже добавлен.');
+          }
+          if (!(await confirmPhotoIdentity(capture))) {
+            skipped += 1;
+            continue;
+          }
+          const slot = firstFreeFrom(slotsRef.current, cursor);
+          if (slot < 0) break;
+          place(slot, capture);
+          cursor = slot + 1;
+          added += 1;
         } catch (error) {
-          skipped++;
-          errors.push(`Фото ${i + 1}: ${error instanceof Error ? error.message : 'Не удалось обработать'}`);
+          skipped += 1;
+          errors.push(
+            `Фото ${i + 1}: ${error instanceof Error ? error.message : 'Не удалось обработать'}`
+          );
         }
       }
-      Alert.alert('Загрузка завершена', `Сохранено: ${added}. Пропущено: ${skipped}.` + (errors.length ? `\n\n${errors.slice(0, 5).join('\n')}` : ''));
+      if (skipped > 0 || errors.length > 0) {
+        Alert.alert(
+          'Загрузка завершена',
+          `Добавлено: ${added}. Пропущено: ${skipped}.` +
+            (errors.length ? `\n\n${errors.slice(0, 5).join('\n')}` : '')
+        );
+      }
     } catch (error) {
-      Alert.alert('Ошибка загрузки', error instanceof Error ? error.message : 'Не удалось открыть галерею.');
+      Alert.alert(
+        'Ошибка загрузки',
+        error instanceof Error ? error.message : 'Не удалось открыть галерею.'
+      );
     } finally {
       autoBusy.current = false;
       setPreparing(false);
@@ -457,6 +497,17 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     commit(next);
   };
 
+  const makePrimary = (slot: number) => {
+    if (slot <= 0) return;
+    const next = [...slotsRef.current];
+    const current = next[slot];
+    if (!current) return;
+    const prevFirst = next[0];
+    next[0] = { ...current, changed: true };
+    next[slot] = prevFirst ? { ...prevFirst, changed: true } : null;
+    commit(next);
+  };
+
   const onTilePress = (index: number) => {
     setSheet({ kind: slots[index] ? 'manage' : 'add', slot: index });
   };
@@ -467,14 +518,27 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
     if (sheet.kind === 'add') {
       return [
         {
-          label: 'Из галереи (можно несколько)',
-          icon: 'images-outline',
+          label: 'Автозагрузка из галереи',
+          icon: 'sparkles-outline',
+          onPress: () => void importAutoPhotos(slot),
+        },
+        {
+          label: 'Вырезать вручную из галереи',
+          icon: 'crop-outline',
           onPress: () => void pickFromGallery(slot, false),
         },
         { label: 'Снять на камеру', icon: 'camera-outline', onPress: () => setCameraSlot(slot) },
       ];
     }
-    return [
+    const actions: SheetAction[] = [];
+    if (slot > 0) {
+      actions.push({
+        label: 'Сделать главным',
+        icon: 'star-outline',
+        onPress: () => makePrimary(slot),
+      });
+    }
+    actions.push(
       { label: 'Подправить рамку', icon: 'crop-outline', onPress: () => void editFrame(slot) },
       {
         label: 'Заменить из галереи',
@@ -487,8 +551,9 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
         icon: 'trash-outline',
         destructive: true,
         onPress: () => removePhoto(slot),
-      },
-    ];
+      }
+    );
+    return actions;
   };
 
   const save = async () => {
@@ -558,13 +623,28 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
             onChangeText={setFullName}
             placeholder="Иванова Мария Сергеевна"
           />
-          <TextField
-            label="Кафедра"
-            editable={!preparing && !applying && !saving}
-            value={department}
-            onChangeText={setDepartment}
-            placeholder="Кафедра высшей математики"
-          />
+          <View style={{ gap: 8 }}>
+            <TextField
+              label="Кафедра"
+              editable={!preparing && !applying && !saving}
+              value={department}
+              onChangeText={setDepartment}
+              placeholder="Кафедра высшей математики"
+            />
+            {departmentSuggestions.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: 8 }}
+              >
+                {departmentSuggestions.map((dep) => (
+                  <Pressable key={dep} onPress={() => setDepartment(dep)}>
+                    <Chip label={dep} tone="neutral" />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            ) : null}
+          </View>
           <TextField
             label="Заметка"
             editable={!preparing && !applying && !saving}
@@ -575,36 +655,44 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
           />
         </Card>
 
-        <View style={{ gap: 4 }}>
-          <AppText variant="h3">
-            Фото лица ({filled} из {MAX_PHOTOS})
-          </AppText>
-          <AppText variant="caption">
-            Нажмите на пустую ячейку, чтобы добавить фото именно в нее. Нажмите на фото, чтобы
-            посмотреть, подправить рамку, заменить или удалить его. Изменения применяются кнопкой
-            «Сохранить». При сканировании с подсказками форма сохраняется автоматически после каждого принятого кадра.
-          </AppText>
+        <View style={{ gap: 10 }}>
+          <View style={{ gap: 4 }}>
+            <AppText variant="h3">
+              Фото лица ({filled} из {MAX_PHOTOS})
+            </AppText>
+            <AppText variant="caption">
+              Добавьте фото из галереи или отсканируйте камерой. Первое фото используется как главное.
+            </AppText>
+          </View>
+
+          <View style={styles.photoBtnRow}>
+            <Button
+              title="Из галереи"
+              variant="soft"
+              icon="images-outline"
+              loading={autoProgress !== null}
+              disabled={loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
+              onPress={() => void importAutoPhotos(0)}
+              style={{ flex: 1 }}
+            />
+            <Button
+              title="Сканер лица"
+              variant="soft"
+              icon="scan-outline"
+              disabled={loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
+              onPress={() =>
+                setGuidedCount(Math.min(GUIDED_COUNT, MAX_PHOTOS - countFilled(slotsRef.current)))
+              }
+              style={{ flex: 1 }}
+            />
+          </View>
+
+          {autoProgress ? (
+            <AppText variant="caption" color={colors.primary} center>
+              {autoProgress}
+            </AppText>
+          ) : null}
         </View>
-
-        <Card style={{ gap: 10 }}>
-          <AppText variant="h3">Автозагрузка фото</AppText>
-          <AppText variant="caption">Выберите одно или несколько фото одного человека. Приложение само найдет и вырежет лицо, посчитает эталон и сразу сохранит фото. При низком сходстве или совпадении с другой карточкой потребуется подтверждение.</AppText>
-          <Button title="Загрузить фото" icon="images-outline" loading={autoProgress !== null}
-            disabled={!fullName.trim() || loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
-            onPress={() => void importAutoPhotos()} />
-          {autoProgress && <AppText variant="caption">{autoProgress}</AppText>}
-        </Card>
-
-        <Card style={{ gap: 10 }}>
-          <AppText variant="h3">Добавление лица с подсказками</AppText>
-          <AppText variant="caption">Основная (задняя) камера. До 5 ракурсов: перемещайте телефон вокруг неподвижного человека. Каждый зеленый шаг сразу сохраняет фото и текущую форму в базу.</AppText>
-          <Button title="Начать сканирование лица" icon="scan-outline"
-            disabled={!fullName.trim() || loadingPhotos || preparing || applying || saving || filled >= MAX_PHOTOS}
-            onPress={() => setGuidedCount(Math.min(GUIDED_COUNT, MAX_PHOTOS - countFilled(slotsRef.current)))} />
-          {!fullName.trim() && <AppText variant="caption">Сначала укажите ФИО.</AppText>}
-          {filled >= MAX_PHOTOS && <AppText variant="caption">Нет свободных ячеек.</AppText>}
-          {filled < MAX_PHOTOS && MAX_PHOTOS - filled < GUIDED_COUNT && <AppText variant="caption">Доступна сокращенная серия: {MAX_PHOTOS - filled} фото.</AppText>}
-        </Card>
 
         {loadingPhotos ? (
           <AppText variant="caption" center>
@@ -655,12 +743,12 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
                     style={[styles.emptyContent, { opacity: slot ? 0 : 1 }]}
                   >
                     <Ionicons
-                      name={index >= 4 ? 'add' : 'camera-outline'}
-                      size={30}
+                      name={index >= 3 ? 'add' : 'camera-outline'}
+                      size={26}
                       color={colors.primary}
                     />
-                    <AppText variant="label" color={colors.primary} center>
-                      {index >= 4 ? 'Добавить' : labelFor(index)}
+                    <AppText variant="label" color={colors.primary} center style={{ fontSize: 12 }}>
+                      {index >= 3 ? 'Добавить' : labelFor(index)}
                     </AppText>
                   </View>
                 </Pressable>
@@ -696,11 +784,22 @@ export default function TeacherFormScreen({ teacherId }: { teacherId?: string })
         onClose={() => setSheet(null)}
       />
 
-      {guidedCount > 0 && <GuidedEnrollmentModal
-        targetCount={guidedCount}
-        onClose={() => setGuidedCount(0)}
-        onPersist={persistGuidedCapture}
-      />}
+      {guidedCount > 0 && (
+        <GuidedEnrollmentModal
+          targetCount={guidedCount}
+          autoSaved={Boolean(fullName.trim())}
+          onClose={() => setGuidedCount(0)}
+          onPersist={async (capture) => {
+            if (fullName.trim()) {
+              await persistGuidedCapture(capture);
+            } else {
+              const slot = firstFreeFrom(slotsRef.current, 0);
+              if (slot < 0) throw new Error('Нет свободных ячеек.');
+              place(slot, capture);
+            }
+          }}
+        />
+      )}
 
       <FaceCaptureModal
         visible={cameraSlot !== null}
@@ -731,7 +830,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: 16, paddingBottom: 24, gap: 18 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  photoBtnRow: { flexDirection: 'row', gap: 10 },
   tile: {
     borderRadius: radius.lg,
     alignItems: 'center',

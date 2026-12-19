@@ -14,11 +14,16 @@ import { checkGuidedPose, GUIDED_STEPS, type Pose } from '../../vision/guidedEnr
 import type { FaceEmbedding } from '../../domain/Recognition';
 
 export type GuidedCapture = { thumb: string; embedding: FaceEmbedding };
-type Props = { onClose: () => void; targetCount: number; onPersist: (capture: GuidedCapture) => Promise<void> };
+type Props = {
+  onClose: () => void;
+  targetCount: number;
+  autoSaved?: boolean;
+  onPersist: (capture: GuidedCapture) => Promise<void>;
+};
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-// Каждый зеленый шаг подтверждает запись в SQLite, не только получение снимка.
-export function GuidedEnrollmentModal({ onClose, onPersist, targetCount }: Props) {
+// Каждый зеленый шаг подтверждает запись (в SQLite при autoSaved=true или в форму при autoSaved=false).
+export function GuidedEnrollmentModal({ onClose, onPersist, targetCount, autoSaved = true }: Props) {
   const insets = useSafeAreaInsets();
   const [permission, requestPermission] = useCameraPermissions();
   const camera = useRef<CameraView>(null);
@@ -113,14 +118,18 @@ export function GuidedEnrollmentModal({ onClose, onPersist, targetCount }: Props
           const capture = { thumb: crop.base64, embedding: result.embedding };
           writing.current = true;
           setPersisting(true);
-          setMessage('Записываю фото в базу…');
+          setMessage(autoSaved ? 'Записываю фото в базу…' : 'Добавляю фото в форму…');
           try {
             await onPersist(capture);
             // Даже если приложение ушло в фон во время транзакции, кадр уже сохранен.
             captured.current = [...captured.current, capture];
             poses.current = [...poses.current, pose];
             setCaptures(captured.current);
-            setMessage('Кадр сохранен в базе. Переместите телефон к следующему ракурсу.');
+            setMessage(
+              autoSaved
+                ? 'Кадр сохранен в базе. Переместите телефон к следующему ракурсу.'
+                : 'Кадр добавлен в форму. Переместите телефон к следующему ракурсу.'
+            );
           } catch (e) {
             console.warn('guided enrollment save', e);
             setError('Не удалось записать кадр. Предыдущие фото сохранены. Повторите попытку.');
@@ -172,7 +181,11 @@ export function GuidedEnrollmentModal({ onClose, onPersist, targetCount }: Props
           <View style={styles.center}>
             <AppText variant="title" center>Сохранено: {captures.length} из {targetCount}</AppText>
             <View style={styles.photos}>{captures.map((c, i) => <Image key={i} style={styles.thumb} source={{ uri: `data:image/jpeg;base64,${c.thumb}` }} />)}</View>
-            <AppText center>Все эти фото уже в базе. При необходимости их можно удалить или заменить в форме преподавателя.</AppText>
+            <AppText center>
+              {autoSaved
+                ? 'Все эти фото уже в базе. При необходимости их можно удалить или заменить в форме преподавателя.'
+                : 'Укажите ФИО и нажмите «Добавить преподавателя», чтобы сохранить эти фото в базу.'}
+            </AppText>
             <Button title="Готово" onPress={close} />
           </View>
         ) : (
@@ -185,11 +198,23 @@ export function GuidedEnrollmentModal({ onClose, onPersist, targetCount }: Props
             <AppText variant="label" center>Кадр {captures.length + 1} из {targetCount} · сохранено {captures.length}</AppText>
             <AppText variant="h2" center>{GUIDED_STEPS[captures.length]}</AppText>
             <AppText center>{error || message}</AppText>
-            <AppText variant="caption" color={tones.mint.solid} center>В базе: {captures.length} новых фото</AppText>
+            <AppText variant="caption" color={tones.mint.solid} center>
+              {autoSaved ? `В базе: ${captures.length} новых фото` : `В форме: ${captures.length} новых фото`}
+            </AppText>
             {!started ? <>
-              <AppText variant="caption" center>Начинайте только с согласия человека. Пусть он стоит неподвижно и смотрит прямо. Перемещайте телефон сами. При каждом принятом кадре фото и текущая форма сохраняются в базу.</AppText>
+              <AppText variant="caption" center>
+                {autoSaved
+                  ? 'Начинайте только с согласия человека. Пусть он стоит неподвижно и смотрит прямо. Перемещайте телефон сами. При каждом принятом кадре фото и текущая форма сохраняются в базу.'
+                  : 'Начинайте только с согласия человека. Пусть он стоит неподвижно и смотрит прямо. Перемещайте телефон сами. После сканирования укажите ФИО и сохраните карточку.'}
+              </AppText>
               <Button title="Начать с согласия" disabled={!ready || !!error} onPress={() => setStarted(true)} />
-            </> : <AppText variant="caption" center>Не просите человека поворачивать голову. Двигайте телефон вокруг него; зеленые шаги уже сохранены.</AppText>}
+            </> : (
+              <AppText variant="caption" center>
+                {autoSaved
+                  ? 'Не просите человека поворачивать голову. Двигайте телефон вокруг него; зеленые шаги уже сохранены.'
+                  : 'Не просите человека поворачивать голову. Двигайте телефон вокруг него; зеленые шаги добавлены в форму.'}
+              </AppText>
+            )}
             {started && <Button title="Закончить сканирование" variant="soft" disabled={persisting} onPress={close} />}
             {error && <Button title="Повторить" variant="soft" onPress={() => { setReady(false); setError(null); setAttempt((n) => n + 1); }} />}
           </>

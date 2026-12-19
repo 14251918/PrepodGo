@@ -5,6 +5,25 @@ import { newId } from '../utils/id';
 import { getDb } from './database';
 import { writePhotos } from './PhotoRepository';
 
+export type SmartImportSavePlan = {
+  appendToExisting: {
+    teacherId: string;
+    photos: { image: string; embedding: FaceEmbedding }[];
+  }[];
+  createNew: {
+    input: TeacherInput;
+    photos: { image: string; embedding: FaceEmbedding }[];
+  }[];
+};
+
+export type SmartImportSaveResult = {
+  teachersCreated: number;
+  teachersUpdated: number;
+  photosAdded: number;
+  skippedDuplicates: number;
+  skippedByLimit: number;
+};
+
 // Все записи преподавателя и его фото - одной транзакцией:
 // при ошибке откатывается все, «наполовину сохраненных» преподавателей не бывает.
 export const teacherStore = {
@@ -92,6 +111,125 @@ export const teacherStore = {
       const first = await tx.getFirstAsync<{ image: string }>('SELECT image FROM teacher_photos WHERE teacher_id = ? ORDER BY slot LIMIT 1', id);
       await tx.runAsync('UPDATE teachers SET avatar = ?, updated_at = ? WHERE id = ?', first?.image ?? null, now, id);
     });
+  },
+
+  // Пакетное атомарное сохранение результатов умной загрузки фото.
+  async applySmartImport(plan: SmartImportSavePlan): Promise<SmartImportSaveResult> {
+    const db = await getDb();
+    const res: SmartImportSaveResult = {
+      teachersCreated: 0,
+      teachersUpdated: 0,
+      photosAdded: 0,
+      skippedDuplicates: 0,
+      skippedByLimit: 0,
+    };
+
+    await db.withExclusiveTransactionAsync(async (tx) => {
+      const now = Date.now();
+
+      for (const entry of plan.appendToExisting) {
+        if (entry.photos.length === 0) continue;
+        const teacher = await tx.getFirstAsync<{ id: string }>(
+          'SELECT id FROM teachers WHERE id = ?',
+          entry.teacherId
+        );
+        if (!teacher) continue;
+
+        const existingRows = await tx.getAllAsync<{ slot: number; image: string }>(
+          'SELECT slot, image FROM teacher_photos WHERE teacher_id = ?',
+          entry.teacherId
+        );
+        const occupied = new Set(existingRows.map((r) => r.slot));
+        const images = new Set(existingRows.map((r) => r.image));
+        let addedForTeacher = 0;
+
+        for (const photo of entry.photos) {
+          if (images.has(photo.image)) {
+            res.skippedDuplicates += 1;
+            continue;
+          }
+          const slot = Array.from({ length: MAX_PHOTOS }, (_, i) => i).find((i) => !occupied.has(i));
+          if (slot === undefined || occupied.size >= MAX_PHOTOS) {
+            res.skippedByLimit += 1;
+            continue;
+          }
+          await tx.runAsync(
+            `INSERT INTO teacher_photos (id, teacher_id, slot, image, model_version, dimension, vector, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            newId(),
+            entry.teacherId,
+            slot,
+            photo.image,
+            photo.embedding.modelVersion,
+            photo.embedding.vector.length,
+            JSON.stringify(photo.embedding.vector),
+            now,
+            now
+          );
+          occupied.add(slot);
+          images.add(photo.image);
+          addedForTeacher += 1;
+          res.photosAdded += 1;
+        }
+
+        if (addedForTeacher > 0) {
+          const first = await tx.getFirstAsync<{ image: string }>(
+            'SELECT image FROM teacher_photos WHERE teacher_id = ? ORDER BY slot LIMIT 1',
+            entry.teacherId
+          );
+          await tx.runAsync(
+            'UPDATE teachers SET avatar = ?, updated_at = ? WHERE id = ?',
+            first?.image ?? null,
+            now,
+            entry.teacherId
+          );
+          res.teachersUpdated += 1;
+        }
+      }
+
+      for (const entry of plan.createNew) {
+        const cleanName = entry.input.fullName.trim();
+        if (!cleanName || entry.photos.length === 0) continue;
+        const uniquePhotos: { image: string; embedding: FaceEmbedding }[] = [];
+        const seen = new Set<string>();
+        for (const photo of entry.photos) {
+          if (seen.has(photo.image)) {
+            res.skippedDuplicates += 1;
+            continue;
+          }
+          if (uniquePhotos.length >= MAX_PHOTOS) {
+            res.skippedByLimit += 1;
+            continue;
+          }
+          seen.add(photo.image);
+          uniquePhotos.push(photo);
+        }
+        if (uniquePhotos.length === 0) continue;
+
+        const id = newId();
+        await tx.runAsync(
+          `INSERT INTO teachers (id, full_name, department, description, avatar, created_at, updated_at)
+           VALUES (?, ?, ?, ?, NULL, ?, ?)`,
+          id,
+          cleanName,
+          entry.input.department.trim(),
+          entry.input.description.trim(),
+          now,
+          now
+        );
+        const drafts: PhotoDraft[] = uniquePhotos.map((p, slot) => ({
+          slot,
+          image: p.image,
+          embedding: p.embedding,
+          changed: true,
+        }));
+        await writePhotos(tx, id, drafts);
+        res.teachersCreated += 1;
+        res.photosAdded += uniquePhotos.length;
+      }
+    });
+
+    return res;
   },
 
   // Только текст, фото не трогаем.

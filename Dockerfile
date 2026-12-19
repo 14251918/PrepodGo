@@ -33,8 +33,8 @@ RUN npx --no-install expo prebuild --platform android --clean --no-install \
 WORKDIR /app/android
 RUN --mount=type=cache,target=/root/.gradle ./gradlew :app:assembleRelease --no-daemon --max-workers=2 -PreactNativeArchitectures=arm64-v8a -Dorg.gradle.jvmargs='-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' --stacktrace \
     && mkdir -p /out \
-    && cp app/build/outputs/apk/release/app-release.apk /out/PrepodGo-0.3.2-arm64.apk \
-    && "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose /out/PrepodGo-0.3.2-arm64.apk
+    && cp app/build/outputs/apk/release/app-release.apk /out/PrepodGo-0.3.3-arm64.apk \
+    && "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose /out/PrepodGo-0.3.3-arm64.apk
 
 FROM scratch AS apk
 COPY --from=build /out/ /

@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppData } from '../app/providers/AppDataProvider';
 import { useNav } from '../app/navigation/Navigation';
 import type { TeacherPhoto } from '../domain/Teacher';
 import { photoRepository } from '../storage/PhotoRepository';
 import { AppText, Avatar, Button, Card, Chip, IconButton } from '../components/Common';
-import { gradients, radius, tones } from '../theme';
+import { ActionSheet, type SheetAction } from '../components/ActionSheet/ActionSheet';
+import { colors, gradients, radius, tones } from '../theme';
 import { formatDate } from '../utils/format';
+import { MAX_PHOTOS } from '../utils/slots';
 
 export default function TeacherDetailsScreen({ teacherId }: { teacherId: string }) {
   const insets = useSafeAreaInsets();
@@ -17,6 +20,7 @@ export default function TeacherDetailsScreen({ teacherId }: { teacherId: string 
   const { pop, push } = useNav();
   const teacher = teachers.find((t) => t.id === teacherId);
   const [photos, setPhotos] = useState<TeacherPhoto[]>([]);
+  const [addSheetOpen, setAddSheetOpen] = useState(false);
 
   // После удаления преподавателя экран закрывается сам.
   useEffect(() => {
@@ -46,6 +50,41 @@ export default function TeacherDetailsScreen({ teacherId }: { teacherId: string 
       { text: 'Удалить', style: 'destructive', onPress: () => void removeTeacher(teacher.id) },
     ]);
   };
+
+  const pickGalleryForTeacher = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: 30,
+        quality: 1,
+      });
+      if (result.canceled || result.assets.length === 0) return;
+      push({
+        name: 'SmartImport',
+        assets: result.assets.slice(0, 30).map((a) => ({ uri: a.uri })),
+        targetTeacherId: teacher.id,
+      });
+    } catch (error) {
+      Alert.alert(
+        'Ошибка',
+        error instanceof Error ? error.message : 'Не удалось открыть галерею.'
+      );
+    }
+  };
+
+  const addSheetActions = (): SheetAction[] => [
+    {
+      label: 'Выбрать из галереи',
+      icon: 'images-outline',
+      onPress: () => void pickGalleryForTeacher(),
+    },
+    {
+      label: 'Редактировать / сканер лица',
+      icon: 'scan-outline',
+      onPress: () => push({ name: 'TeacherForm', teacherId: teacher.id }),
+    },
+  ];
 
   return (
     <ScrollView
@@ -82,7 +121,17 @@ export default function TeacherDetailsScreen({ teacherId }: { teacherId: string 
         </Card>
 
         <Card style={{ gap: 10 }}>
-          <AppText variant="label">Фото лица ({photos.length})</AppText>
+          <View style={styles.photoCardHeader}>
+            <AppText variant="label">Фото лица ({photos.length})</AppText>
+            {photos.length < MAX_PHOTOS ? (
+              <Pressable onPress={() => setAddSheetOpen(true)} style={styles.addPill}>
+                <Ionicons name="add" size={16} color={colors.primary} />
+                <AppText variant="label" color={colors.primary}>
+                  Добавить
+                </AppText>
+              </Pressable>
+            ) : null}
+          </View>
           {photos.length === 0 ? (
             <AppText variant="body">Фото не добавлены.</AppText>
           ) : (
@@ -136,6 +185,14 @@ export default function TeacherDetailsScreen({ teacherId }: { teacherId: string 
           style={{ marginTop: 8 }}
         />
       </View>
+
+      <ActionSheet
+        visible={addSheetOpen}
+        title="Добавить фото"
+        subtitle={teacher.fullName}
+        actions={addSheetActions()}
+        onClose={() => setAddSheetOpen(false)}
+      />
     </ScrollView>
   );
 }
@@ -155,6 +212,20 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   body: { padding: 16, gap: 14 },
+  photoCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  addPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
+  },
   thumbs: { gap: 10 },
   thumbWrap: { width: 88, height: 88 },
   thumb: { width: 88, height: 88, borderRadius: radius.md, backgroundColor: tones.lilac.bg },

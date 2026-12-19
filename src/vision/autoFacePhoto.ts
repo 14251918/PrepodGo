@@ -1,7 +1,7 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
 import { faceDetector, faceEmbedder } from './index';
-import { squareAround } from './FaceDetector';
+import { safeSquareAround, squareAround } from './FaceDetector';
 import { FAIL_TEXT } from './FaceEmbedder';
 import { STORE_SIZE, toEmbedderInput } from './imageSizes';
 import type { FaceEmbedding } from '../domain/Recognition';
@@ -45,6 +45,103 @@ export async function autoFacePhoto(uri: string): Promise<AutoFacePhoto> {
   } finally {
     for (const path of temp) {
       try { await FileSystem.deleteAsync(path, { idempotent: true }); } catch { /* cache cleanup */ }
+    }
+  }
+}
+
+// Извлекает все подходящие лица с одного фото (для умной пакетной загрузки).
+// Возвращает массив вырезанных лиц с эмбеддингами; мелкие фоновые лица отсеиваются.
+export async function autoFacePhotos(
+  uri: string,
+  options?: { maxFaces?: number }
+): Promise<AutoFacePhoto[]> {
+  if (!faceDetector.isReal) throw new Error('Детектор лиц недоступен.');
+  const maxFaces = options?.maxFaces ?? 6;
+  const temp = new Set<string>();
+  const opts = { format: ImageManipulator.SaveFormat.JPEG, compress: 0.93, base64: true };
+  try {
+    const norm = await ImageManipulator.manipulateAsync(uri, [], opts);
+    if (norm.uri !== uri) temp.add(norm.uri);
+    const largest = Math.max(norm.width, norm.height);
+    const probe =
+      largest > 1600
+        ? await ImageManipulator.manipulateAsync(
+            norm.uri,
+            [{ resize: norm.width >= norm.height ? { width: 1600 } : { height: 1600 } }],
+            opts
+          )
+        : norm;
+    if (probe.uri !== uri) temp.add(probe.uri);
+    if (!probe.base64) throw new Error('Не удалось прочитать фото.');
+    await new Promise<void>((r) => setTimeout(r, 0));
+
+    const foundAll = await faceDetector.detectAll(probe.base64);
+    if (foundAll.length === 0) {
+      throw new Error('На фото не найдено лицо.');
+    }
+
+    const sx = norm.width / probe.width;
+    const sy = norm.height / probe.height;
+    const scaled = foundAll.map((f) => ({
+      x: f.x * sx,
+      y: f.y * sy,
+      w: f.w * sx,
+      h: f.h * sy,
+    }));
+
+    const bigEnough = scaled.filter((f) => Math.min(f.w, f.h) >= 48);
+    if (bigEnough.length === 0) {
+      throw new Error('Лицо слишком маленькое на исходном фото.');
+    }
+
+    const inBounds = bigEnough.filter(
+      (f) =>
+        f.x >= -f.w * 0.1 &&
+        f.y >= -f.h * 0.1 &&
+        f.x + f.w <= norm.width + f.w * 0.1 &&
+        f.y + f.h <= norm.height + f.h * 0.1
+    );
+    if (inBounds.length === 0) {
+      throw new Error('Лицо выходит за границы кадра.');
+    }
+
+    const largestMinSide = Math.max(...inBounds.map((f) => Math.min(f.w, f.h)));
+    const filtered = inBounds
+      .filter((f) => Math.min(f.w, f.h) >= largestMinSide * 0.25)
+      .slice(0, maxFaces);
+
+    const results: AutoFacePhoto[] = [];
+    for (let i = 0; i < filtered.length; i += 1) {
+      const face = filtered[i];
+      const others = filtered.filter((_, idx) => idx !== i);
+      const rect = safeSquareAround(face, others, norm.width, norm.height);
+      const crop = await ImageManipulator.manipulateAsync(
+        norm.uri,
+        [
+          { crop: { originX: rect.x, originY: rect.y, width: rect.size, height: rect.size } },
+          { resize: { width: STORE_SIZE, height: STORE_SIZE } },
+        ],
+        opts
+      );
+      if (crop.uri !== uri) temp.add(crop.uri);
+      if (!crop.base64) continue;
+      const result = await faceEmbedder.embed(await toEmbedderInput(crop.base64));
+      if (result.ok) {
+        results.push({ thumb: crop.base64, embedding: result.embedding });
+      }
+    }
+
+    if (results.length === 0) {
+      throw new Error(FAIL_TEXT.no_face);
+    }
+    return results;
+  } finally {
+    for (const path of temp) {
+      try {
+        await FileSystem.deleteAsync(path, { idempotent: true });
+      } catch {
+        /* cache cleanup */
+      }
     }
   }
 }

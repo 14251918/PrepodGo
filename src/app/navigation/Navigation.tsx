@@ -14,7 +14,8 @@ export type Tab = 'Scanner' | 'Teachers' | 'Settings';
 
 export type StackRoute =
   | { name: 'TeacherDetails'; teacherId: string }
-  | { name: 'TeacherForm'; teacherId?: string };
+  | { name: 'TeacherForm'; teacherId?: string }
+  | { name: 'SmartImport'; assets: { uri: string }[]; targetTeacherId?: string };
 
 type Nav = {
   tab: Tab;

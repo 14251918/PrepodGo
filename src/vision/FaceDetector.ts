@@ -16,9 +16,10 @@ export type DetectedFaceInfo = {
 export interface FaceDetector {
   // false - настоящего детектора нет (нет нативного модуля), интерфейс честно об этом говорит.
   readonly isReal: boolean;
-  // base64 - JPEG без префикса. Пакет ML Kit возвращает только ПЕРВОЕ найденное лицо,
-  // не обязательно крупнейшее. Координаты - в пикселях этого же изображения.
+  // base64 - JPEG без префикса. Координаты - в пикселях этого же изображения.
   detect(base64: string): Promise<DetectedFaceInfo | null>;
+  // Все найденные лица, отсортированные по убыванию площади.
+  detectAll(base64: string): Promise<DetectedFaceInfo[]>;
 }
 
 // Во сколько раз квадрат вокруг лица больше самой рамки лица (запас на лоб, подбородок, уши).
@@ -41,11 +42,33 @@ export function squareAround(
   return { x, y, size };
 }
 
+// Безопасный квадрат вокруг лица для групповых фото: если центр другого лица попадает
+// внутрь обычной рамки, сжимаем отступ до 1.2, чтобы соседи не залезали в кроп.
+export function safeSquareAround(
+  face: { x: number; y: number; w: number; h: number },
+  otherFaces: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
+  imgW: number,
+  imgH: number,
+  margin: number = FACE_MARGIN
+): FaceRect {
+  const wide = squareAround(face, imgW, imgH, margin);
+  const hasOverlap = otherFaces.some((other) => {
+    const ocx = other.x + other.w / 2;
+    const ocy = other.y + other.h / 2;
+    return ocx >= wide.x && ocx <= wide.x + wide.size && ocy >= wide.y && ocy <= wide.y + wide.size;
+  });
+  return hasOverlap ? squareAround(face, imgW, imgH, Math.min(margin, 1.2)) : wide;
+}
+
 // Запасной вариант, когда нативного модуля нет: лицо не ищет, интерфейс ставит рамку по центру.
 export class HeuristicFaceDetector implements FaceDetector {
   readonly isReal = false;
 
   async detect(_base64: string): Promise<DetectedFaceInfo | null> {
     return null;
+  }
+
+  async detectAll(_base64: string): Promise<DetectedFaceInfo[]> {
+    return [];
   }
 }

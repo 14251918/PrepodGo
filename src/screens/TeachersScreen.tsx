@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppData } from '../app/providers/AppDataProvider';
 import { useNav, useTabBarInset } from '../app/navigation/Navigation';
@@ -8,7 +10,7 @@ import type { Teacher } from '../domain/Teacher';
 import { AppText, Avatar, Button, Chip, IconButton } from '../components/Common';
 import { ActionSheet } from '../components/ActionSheet/ActionSheet';
 import type { SheetAction } from '../components/ActionSheet/ActionSheet';
-import { colors, fonts, radius, shadow, tones } from '../theme';
+import { colors, fonts, gradients, radius, shadow, tones } from '../theme';
 
 export default function TeachersScreen() {
   const insets = useSafeAreaInsets();
@@ -50,6 +52,27 @@ export default function TeachersScreen() {
   }, [selecting, setBackGuard]);
 
   const openForm = () => push({ name: 'TeacherForm' });
+
+  const pickAndSmartImport = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: 30,
+        quality: 1,
+      });
+      if (result.canceled || result.assets.length === 0) return;
+      push({
+        name: 'SmartImport',
+        assets: result.assets.slice(0, 30).map((a) => ({ uri: a.uri })),
+      });
+    } catch (error) {
+      Alert.alert(
+        'Ошибка',
+        error instanceof Error ? error.message : 'Не удалось открыть галерею.'
+      );
+    }
+  };
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -209,10 +232,17 @@ export default function TeachersScreen() {
             onPress={() => void handleRestore()}
           />
           <Button
-            title="Добавить вручную"
+            title="Загрузить фото из галереи"
             variant="soft"
-            icon="add"
+            icon="images-outline"
             style={{ marginTop: 12 }}
+            onPress={() => void pickAndSmartImport()}
+          />
+          <Button
+            title="Добавить вручную"
+            variant="ghost"
+            icon="add"
+            style={{ marginTop: 6 }}
             onPress={openForm}
           />
         </View>
@@ -228,6 +258,35 @@ export default function TeachersScreen() {
           maxToRenderPerBatch={8}
           windowSize={5}
           removeClippedSubviews
+          ListHeaderComponent={
+            !selecting && !query.trim() ? (
+              <Pressable
+                onPress={() => void pickAndSmartImport()}
+                style={({ pressed }) => [
+                  styles.importBannerWrap,
+                  { transform: [{ scale: pressed ? 0.985 : 1 }] },
+                ]}
+              >
+                <LinearGradient
+                  colors={gradients.candy}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.importBanner}
+                >
+                  <View style={styles.importIcon}>
+                    <Ionicons name="images" size={24} color={tones.lilac.fg} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <AppText variant="h3">Добавить фото из галереи</AppText>
+                    <AppText variant="caption">
+                      Выберите 1-30 снимков - лица сами разберутся по группам
+                    </AppText>
+                  </View>
+                  <Ionicons name="chevron-forward" size={20} color={colors.inkSoft} />
+                </LinearGradient>
+              </Pressable>
+            ) : null
+          }
           renderItem={({ item }) => (
             <TeacherRow
               teacher={item}
@@ -375,6 +434,27 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 60,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  importBannerWrap: {
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: 'rgba(154, 126, 255, 0.35)',
+    ...shadow.card,
+  },
+  importBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 14,
+  },
+  importIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: tones.lilac.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },

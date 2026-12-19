@@ -3,7 +3,7 @@ import type { PhotoDraft, Teacher, TeacherInput } from '../../domain/Teacher';
 import { getDb } from '../../storage/database';
 import { photoRepository } from '../../storage/PhotoRepository';
 import { teacherRepository } from '../../storage/TeacherRepository';
-import { teacherStore } from '../../storage/TeacherStore';
+import { teacherStore, type SmartImportSavePlan, type SmartImportSaveResult } from '../../storage/TeacherStore';
 import {
   DEFAULT_SETTINGS,
   settingsRepository,
@@ -55,6 +55,7 @@ type AppData = {
     photos: PhotoDraft[]
   ): ReturnType<typeof teacherStore.saveGuidedFrame>;
   appendPhoto: typeof teacherStore.appendPhoto;
+  applySmartImport(plan: SmartImportSavePlan): Promise<SmartImportSaveResult>;
   removeTeacher(id: string): Promise<void>;
   // Несколько преподавателей за одну операцию и одну перезагрузку списка.
   removeTeachers(ids: string[]): Promise<void>;
@@ -207,6 +208,15 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       } catch (e) {
         console.warn('reloadTeachers after append', e);
       }
+    },
+    [reloadTeachers]
+  );
+
+  const applySmartImport = useCallback(
+    async (plan: SmartImportSavePlan): Promise<SmartImportSaveResult> => {
+      const result = await teacherStore.applySmartImport(plan);
+      await reloadTeachers();
+      return result;
     },
     [reloadTeachers]
   );
@@ -452,6 +462,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       updateTeacher,
       saveGuidedFrame,
       appendPhoto,
+      applySmartImport,
       removeTeacher,
       removeTeachers,
       clearAll,
@@ -470,6 +481,7 @@ export function AppDataProvider({ children }: { children: React.ReactNode }) {
       updateTeacher,
       saveGuidedFrame,
       appendPhoto,
+      applySmartImport,
       removeTeacher,
       removeTeachers,
       clearAll,

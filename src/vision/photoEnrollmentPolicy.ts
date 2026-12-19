@@ -20,10 +20,10 @@ export function rankPhoto(vector: number[], refs: Reference[]) {
 export function galleryWarning(vector: number[], refs: Reference[], targetId: string | undefined, threshold: number) {
   const ranked = rankPhoto(vector, refs);
   const best = ranked[0];
-  const target = ranked.find((r) => r.teacherId === targetId);
-  if (!best) return { kind: 'no-references' as const };
+  const target = targetId ? ranked.find((r) => r.teacherId === targetId) : undefined;
+  if (!best) return null;
   if (best.teacherId !== targetId && best.similarity >= threshold) return { kind: 'other' as const, best };
-  if (!target || target.similarity < threshold) return { kind: 'low' as const, best, target };
+  if (target && target.similarity < threshold) return { kind: 'low' as const, best, target };
   return null;
 }
 

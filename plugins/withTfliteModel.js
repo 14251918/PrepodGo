@@ -585,15 +585,24 @@ class HybridTensor : HybridTensorFactorySpec() {
       val helper = FaceHelper()
 
       // Если runLandmarks == false, вызывался только детектор рамки (MlKitFaceDetector):
-      // не тратим время на прогон модели и кодирование PNG.
+      // не тратим время на прогон модели и кодирование PNG, но возвращаем все найденные лица в message (JSON).
       if (!runLandmarks || interpreter == null) {
+        val facesJson = faces
+          .sortedByDescending { it.boundingBox.width() * it.boundingBox.height() }
+          .joinToString(prefix = "[", postfix = "]") { f ->
+            val b = f.boundingBox
+            val yaw = if (f.headEulerAngleY.isFinite()) f.headEulerAngleY else 0f
+            val pitch = if (f.headEulerAngleX.isFinite()) f.headEulerAngleX else 0f
+            val roll = if (f.headEulerAngleZ.isFinite()) f.headEulerAngleZ else 0f
+            "{\\"x\\":\${b.left},\\"y\\":\${b.top},\\"w\\":\${b.width()},\\"h\\":\${b.height()},\\"yaw\\":\$yaw,\\"pitch\\":\$pitch,\\"roll\\":\$roll}"
+          }
         if (!bmpStorageResult.isRecycled) bmpStorageResult.recycle()
         return Variant_HybridFaceSpec_NullType.create(
           HybridFace(
             face, config,
             base64 = "",
             data = emptyArray(),
-            message = "Successfully Detected Face"
+            message = facesJson
           )
         )
       }

@@ -20,6 +20,6 @@ try { Invoke-Checked { .\gradlew.bat :app:assembleRelease -PreactNativeArchitect
 finally { Pop-Location }
 $apk = Join-Path $PSScriptRoot 'android\app\build\outputs\apk\release\app-release.apk'
 if (-not (Test-Path $apk)) { throw "Expected APK not found: $apk. Inspect android/app/build/outputs/apk/release." }
-$out = Join-Path $PSScriptRoot 'PrepodGo-0.3.2-arm64.apk'
+$out = Join-Path $PSScriptRoot 'PrepodGo-0.3.3-arm64.apk'
 Copy-Item $apk $out -Force
 Write-Host "APK: $out"

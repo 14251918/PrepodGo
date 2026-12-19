@@ -12,6 +12,7 @@ import TeachersScreen from '../../screens/TeachersScreen';
 import SettingsScreen from '../../screens/SettingsScreen';
 import TeacherDetailsScreen from '../../screens/TeacherDetailsScreen';
 import TeacherFormScreen from '../../screens/TeacherFormScreen';
+import SmartImportScreen from '../../screens/SmartImportScreen';
 
 function StackLayer({ children }: { children: React.ReactNode }) {
   const t = useRef(new Animated.Value(0)).current;
@@ -47,6 +48,8 @@ function renderRoute(route: StackRoute) {
       return <TeacherDetailsScreen teacherId={route.teacherId} />;
     case 'TeacherForm':
       return <TeacherFormScreen teacherId={route.teacherId} />;
+    case 'SmartImport':
+      return <SmartImportScreen assets={route.assets} targetTeacherId={route.targetTeacherId} />;
   }
 }
 
